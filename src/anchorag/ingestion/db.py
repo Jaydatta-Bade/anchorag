@@ -41,6 +41,17 @@ CREATE TABLE IF NOT EXISTS chunks (
 
 CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
     ON chunks USING hnsw (embedding vector_cosine_ops);
+
+-- Sparse/keyword search via Postgres FTS (ADR note: chosen over rank_bm25
+-- because the GIN index lives beside the vectors — no per-process in-memory
+-- corpus, and it scales to the Stage 2 ~1M chunk run. ts_rank_cd is not
+-- textbook BM25 (different length normalization), which is acceptable for
+-- generating fusion candidates; pg_search/ParadeDB would give true BM25 at
+-- the cost of a non-standard Postgres image.)
+ALTER TABLE chunks ADD COLUMN IF NOT EXISTS text_tsv tsvector
+    GENERATED ALWAYS AS (to_tsvector('english', text)) STORED;
+
+CREATE INDEX IF NOT EXISTS chunks_text_tsv_gin ON chunks USING gin (text_tsv);
 """
 
 

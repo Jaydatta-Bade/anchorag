@@ -1,5 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -9,7 +10,9 @@ from anchorag.config import get_settings
 from anchorag.ingestion import db
 from anchorag.ingestion.embedder import BgeM3Embedder
 from anchorag.llm import build_llm
+from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
+from anchorag.retrieval.reranker import BgeReranker
 
 log = logging.getLogger(__name__)
 
@@ -17,6 +20,8 @@ log = logging.getLogger(__name__)
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=50)
+    # Explicit mode selection until the query router lands (Phase 5).
+    mode: Literal["naive", "hybrid"] = "naive"
 
 
 class ChunkResponse(BaseModel):
@@ -32,6 +37,7 @@ class QueryResponse(BaseModel):
     mode: str
     chunks: list[ChunkResponse]
     retrieval_ms: float
+    rerank_ms: float = 0.0
     generation_ms: float
 
 
@@ -39,8 +45,9 @@ class QueryResponse(BaseModel):
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.pool = await db.create_pool(settings.database_url)
-    # Embedder is lazy — the 2GB model loads on the first query, not at boot.
+    # Models are lazy — they load on first use, not at boot.
     app.state.embedder = BgeM3Embedder()
+    app.state.reranker = BgeReranker()
     yield
     await app.state.pool.close()
 
@@ -60,9 +67,16 @@ def create_app() -> FastAPI:
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-        rag = NaiveRag(app.state.embedder, llm)
         async with app.state.pool.acquire() as conn:
-            result = await rag.answer(conn, request.query, k=request.k)
+            if request.mode == "hybrid":
+                rag = HybridRag(app.state.embedder, app.state.reranker, llm)
+                result = await rag.answer(conn, request.query, k=request.k)
+                rerank_ms = result.rerank_ms
+            else:
+                result = await NaiveRag(app.state.embedder, llm).answer(
+                    conn, request.query, k=request.k
+                )
+                rerank_ms = 0.0
         return QueryResponse(
             answer=result.answer,
             mode=result.mode,
@@ -77,6 +91,7 @@ def create_app() -> FastAPI:
                 for c in result.chunks
             ],
             retrieval_ms=result.retrieval_ms,
+            rerank_ms=rerank_ms,
             generation_ms=result.generation_ms,
         )
 

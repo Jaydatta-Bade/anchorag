@@ -89,6 +89,7 @@ class FakeLLM:
 def test_sparse_retrieval_finds_keyword_match(database_url: str) -> None:
     async def scenario() -> None:
         conn = await db.connect(database_url)
+        paper_id: int | None = None
         try:
             await db.init_schema(conn)
             source_idx = uuid.uuid4().int % 10**12
@@ -105,8 +106,9 @@ def test_sparse_retrieval_finds_keyword_match(database_url: str) -> None:
             results = await retrieve_sparse(conn, f"where does the {token} appear?", k=10)
             assert results, "sparse retrieval found nothing"
             assert results[0].text == f"the rare {token} appears here"
-            await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
         finally:
+            if paper_id is not None:
+                await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
             await conn.close()
 
     asyncio.run(scenario())
@@ -115,6 +117,7 @@ def test_sparse_retrieval_finds_keyword_match(database_url: str) -> None:
 def test_hybrid_pipeline_reranks_fused_candidates(database_url: str) -> None:
     async def scenario() -> None:
         conn = await db.connect(database_url)
+        paper_id: int | None = None
         try:
             await db.init_schema(conn)
             source_idx = uuid.uuid4().int % 10**12
@@ -145,8 +148,9 @@ def test_hybrid_pipeline_reranks_fused_candidates(database_url: str) -> None:
             # dense alone would rank the decoy first; reranker must flip it
             assert "MARKER" in chunks[0].text
             assert retrieval_ms > 0 and rerank_ms > 0
-            await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
         finally:
+            if paper_id is not None:
+                await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
             await conn.close()
 
     asyncio.run(scenario())

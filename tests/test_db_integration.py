@@ -39,6 +39,7 @@ def database_url() -> str:
 def test_schema_roundtrip_and_similarity_search(database_url: str) -> None:
     async def scenario() -> None:
         conn = await db.connect(database_url)
+        paper_id: int | None = None
         try:
             await db.init_schema(conn)
             # Unique source_idx per test run keeps the test idempotent.
@@ -70,9 +71,9 @@ def test_schema_roundtrip_and_similarity_search(database_url: str) -> None:
                 "SELECT text FROM chunks WHERE paper_id=$1 AND chunk_index=0", paper_id
             )
             assert unchanged == "the target chunk"
-
-            await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
         finally:
+            if paper_id is not None:
+                await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
             await conn.close()
 
     asyncio.run(scenario())

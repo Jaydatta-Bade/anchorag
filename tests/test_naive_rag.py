@@ -56,11 +56,12 @@ def database_url() -> str:
 def test_naive_rag_retrieves_and_prompts_with_top_chunk(database_url: str) -> None:
     async def scenario() -> None:
         conn = await db.connect(database_url)
+        paper_id: int | None = None
         try:
             await db.init_schema(conn)
             source_idx = uuid.uuid4().int % 10**12
             paper_id = await db.insert_paper(conn, source_idx, "abstract", "")
-            target, decoy = _unit_vector(11), _unit_vector(29)
+            target, decoy = _unit_vector(13), _unit_vector(31)
             await db.insert_chunks(
                 conn,
                 paper_id,
@@ -83,9 +84,9 @@ def test_naive_rag_retrieves_and_prompts_with_top_chunk(database_url: str) -> No
             assert "grasshoppers communicate with song" in llm.prompts[0]
             assert question in llm.prompts[0]
             assert result.retrieval_ms > 0 and result.generation_ms > 0
-
-            await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
         finally:
+            if paper_id is not None:
+                await conn.execute("DELETE FROM papers WHERE id=$1", paper_id)
             await conn.close()
 
     asyncio.run(scenario())

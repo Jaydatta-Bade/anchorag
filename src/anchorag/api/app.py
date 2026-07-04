@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from anchorag import __version__
 from anchorag.config import get_settings
+from anchorag.grounding.service import generate_grounded
 from anchorag.ingestion import db
 from anchorag.ingestion.embedder import BgeM3Embedder
 from anchorag.llm import build_llm
@@ -32,10 +33,23 @@ class ChunkResponse(BaseModel):
     score: float
 
 
+class ClaimResponse(BaseModel):
+    text: str
+    cited_ids: list[int]
+    verdict: str
+    support_score: float
+
+
+class GroundingResponse(BaseModel):
+    all_grounded: bool
+    claims: list[ClaimResponse]
+
+
 class QueryResponse(BaseModel):
     answer: str
     mode: str
     chunks: list[ChunkResponse]
+    grounding: GroundingResponse
     retrieval_ms: float
     rerank_ms: float = 0.0
     generation_ms: float
@@ -70,16 +84,21 @@ def create_app() -> FastAPI:
         async with app.state.pool.acquire() as conn:
             if request.mode == "hybrid":
                 rag = HybridRag(app.state.embedder, app.state.reranker, llm)
-                result = await rag.answer(conn, request.query, k=request.k)
-                rerank_ms = result.rerank_ms
-            else:
-                result = await NaiveRag(app.state.embedder, llm).answer(
+                chunks, retrieval_ms, rerank_ms = await rag.retrieve(
                     conn, request.query, k=request.k
                 )
+            else:
+                naive = NaiveRag(app.state.embedder, llm)
+                chunks, retrieval_ms = await naive.retrieve(conn, request.query, k=request.k)
                 rerank_ms = 0.0
+
+        # All modes share the grounding layer: cited generation + verification.
+        generation = await generate_grounded(
+            llm, request.query, {c.chunk_id: c.text for c in chunks}
+        )
         return QueryResponse(
-            answer=result.answer,
-            mode=result.mode,
+            answer=generation.answer,
+            mode=request.mode,
             chunks=[
                 ChunkResponse(
                     chunk_id=c.chunk_id,
@@ -88,11 +107,23 @@ def create_app() -> FastAPI:
                     text=c.text,
                     score=c.score,
                 )
-                for c in result.chunks
+                for c in chunks
             ],
-            retrieval_ms=result.retrieval_ms,
+            grounding=GroundingResponse(
+                all_grounded=generation.report.all_grounded,
+                claims=[
+                    ClaimResponse(
+                        text=c.text,
+                        cited_ids=list(c.cited_ids),
+                        verdict=c.verdict.value,
+                        support_score=c.support_score,
+                    )
+                    for c in generation.report.claims
+                ],
+            ),
+            retrieval_ms=retrieval_ms,
             rerank_ms=rerank_ms,
-            generation_ms=result.generation_ms,
+            generation_ms=generation.generation_ms,
         )
 
     return app

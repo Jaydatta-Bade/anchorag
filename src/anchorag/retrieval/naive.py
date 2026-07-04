@@ -74,11 +74,17 @@ class NaiveRag:
         self._embedder = embedder
         self._llm = llm
 
-    async def answer(self, conn: asyncpg.Connection, question: str, k: int = 5) -> AnswerResult:
+    async def retrieve(
+        self, conn: asyncpg.Connection, question: str, k: int = 5
+    ) -> tuple[list[RetrievedChunk], float]:
+        """Dense top-k. Returns (chunks, retrieval_ms)."""
         t0 = time.perf_counter()
         query_embedding = self._embedder.embed_texts([question])[0]
         chunks = await retrieve_dense(conn, query_embedding, k)
-        retrieval_ms = (time.perf_counter() - t0) * 1000
+        return chunks, (time.perf_counter() - t0) * 1000
+
+    async def answer(self, conn: asyncpg.Connection, question: str, k: int = 5) -> AnswerResult:
+        chunks, retrieval_ms = await self.retrieve(conn, question, k)
 
         context = "\n\n---\n\n".join(c.text for c in chunks)
         t1 = time.perf_counter()

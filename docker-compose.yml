@@ -1,0 +1,23 @@
+services:
+  postgres:
+    # pgvector 0.8+ on Postgres 17: 0.8 adds iterative index scans (fixes
+    # overfiltering on filtered vector queries) and halfvec, which halves
+    # vector storage for the Stage 2 ~1M+ chunk run.
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: anchorag
+      POSTGRES_PASSWORD: anchorag
+      POSTGRES_DB: anchorag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anchorag -d anchorag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

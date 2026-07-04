@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+
+# Env / secrets
+.env
+
+# Data — raw corpus never gets committed (see data/README.md)
+data/*
+!data/README.md
+
+# eval/results is intentionally NOT gitignored — benchmark outputs are versioned
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Node (frontend, Phase 9)
+frontend/node_modules/
+frontend/.next/

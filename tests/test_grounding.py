@@ -90,6 +90,12 @@ class TestEdgeCases:
         assert claims[0][1] == (1,)
         assert claims[1][1] == (2, 3)
 
+    def test_llm_citation_format_variants_are_parsed(self) -> None:
+        # Observed in the wild (Gemini): comma-combined IDs in one bracket.
+        assert split_claims("A fact. [chunk:4, chunk:5]")[0][1] == (4, 5)
+        assert split_claims("A fact. [chunks: 1, 2]")[0][1] == (1, 2)
+        assert split_claims("A fact. [chunk:7,8]")[0][1] == (7, 8)
+
     def test_coverage_is_stopword_insensitive(self) -> None:
         assert coverage("the of and to in", "anything") == 1.0
 

@@ -65,9 +65,20 @@ class GroundingReport:
         return [c for c in self.claims if c.verdict != Verdict.GROUNDED]
 
 
-CITATION_RE = re.compile(r"\[chunk:(\d+)\]")
+# Matches one citation block. LLMs vary the format in practice — observed:
+# "[chunk:4]", "[chunk:4, chunk:5]", "[chunks: 1, 2]" — so a block is any
+# bracketed chunk marker, and every integer inside it is a cited ID.
+CITATION_RE = re.compile(r"\[chunks?:\s*\d+(?:\s*,\s*(?:chunks?:\s*)?\d+)*\]")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
-_LEADING_CITATIONS = re.compile(r"^((?:\[chunk:\d+\]\s*)+)(.*)$", re.S)
+_LEADING_CITATIONS = re.compile(rf"^((?:{CITATION_RE.pattern}\s*)+)(.*)$", re.S)
+_INT_RE = re.compile(r"\d+")
+
+
+def _extract_cited_ids(sentence: str) -> tuple[int, ...]:
+    ids: list[int] = []
+    for block in CITATION_RE.findall(sentence):
+        ids.extend(int(m) for m in _INT_RE.findall(block))
+    return tuple(ids)
 
 # Minimal stopword list — enough to keep coverage scores about content words.
 _STOPWORDS = frozenset(
@@ -230,9 +241,7 @@ def split_claims(answer: str) -> list[tuple[str, tuple[int, ...]]]:
             if not part:
                 continue
         sentences.append(part)
-    return [
-        (sentence, tuple(int(m) for m in CITATION_RE.findall(sentence))) for sentence in sentences
-    ]
+    return [(sentence, _extract_cited_ids(sentence)) for sentence in sentences]
 
 
 def verify_answer(

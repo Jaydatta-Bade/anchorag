@@ -51,6 +51,13 @@ async def connect(database_url: str) -> asyncpg.Connection:
     return conn
 
 
+async def create_pool(database_url: str) -> asyncpg.Pool:
+    async def _init(conn: asyncpg.Connection) -> None:
+        await register_vector(conn)
+
+    return await asyncpg.create_pool(database_url, init=_init, min_size=1, max_size=10)
+
+
 async def init_schema(conn: asyncpg.Connection) -> None:
     await conn.execute(SCHEMA_SQL)
 

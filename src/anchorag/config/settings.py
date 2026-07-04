@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://anchorag:anchorag@localhost:5432/anchorag"
     log_level: str = "INFO"
 
+    # LLM generation (query-time only). Gemini free tier for iteration;
+    # switch provider/model for the final benchmark run (see llm/client.py).
+    gemini_api_key: str | None = None
+    generation_model: str = "gemini-2.5-flash"
+
 
 @lru_cache
 def get_settings() -> Settings:

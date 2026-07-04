@@ -1,0 +1,96 @@
+"""Naive RAG mode: single-pass dense retrieval → LLM → answer.
+
+This is the baseline every other mode is measured against (Phase 2 —
+deliberately no citations yet; the grounding layer arrives in Phase 4).
+"""
+
+import logging
+import time
+from dataclasses import dataclass
+
+import asyncpg
+
+from anchorag.ingestion.embedder import Embedder
+from anchorag.llm.client import LLM
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    chunk_id: int
+    paper_id: int
+    chunk_index: int
+    text: str
+    score: float  # cosine similarity in [−1, 1]
+
+
+@dataclass(frozen=True)
+class AnswerResult:
+    answer: str
+    chunks: list[RetrievedChunk]
+    mode: str
+    retrieval_ms: float
+    generation_ms: float
+
+
+PROMPT_TEMPLATE = """\
+Answer the question using ONLY the context below. If the context does not
+contain the answer, say you don't know — do not invent facts.
+
+Context:
+{context}
+
+Question: {question}
+
+Answer:"""
+
+
+async def retrieve_dense(
+    conn: asyncpg.Connection, query_embedding: list[float], k: int = 5
+) -> list[RetrievedChunk]:
+    rows = await conn.fetch(
+        """
+        SELECT id, paper_id, chunk_index, text, 1 - (embedding <=> $1) AS score
+        FROM chunks
+        ORDER BY embedding <=> $1
+        LIMIT $2
+        """,
+        query_embedding,
+        k,
+    )
+    chunks = [
+        RetrievedChunk(r["id"], r["paper_id"], r["chunk_index"], r["text"], r["score"])
+        for r in rows
+    ]
+    if not chunks:
+        # Fail loud, not silent: empty retrieval is always worth seeing.
+        log.warning("Dense retrieval returned zero chunks (empty index?)")
+    return chunks
+
+
+class NaiveRag:
+    def __init__(self, embedder: Embedder, llm: LLM) -> None:
+        self._embedder = embedder
+        self._llm = llm
+
+    async def answer(self, conn: asyncpg.Connection, question: str, k: int = 5) -> AnswerResult:
+        t0 = time.perf_counter()
+        query_embedding = self._embedder.embed_texts([question])[0]
+        chunks = await retrieve_dense(conn, query_embedding, k)
+        retrieval_ms = (time.perf_counter() - t0) * 1000
+
+        context = "\n\n---\n\n".join(c.text for c in chunks)
+        t1 = time.perf_counter()
+        answer = await self._llm.generate(
+            PROMPT_TEMPLATE.format(context=context, question=question)
+        )
+        generation_ms = (time.perf_counter() - t1) * 1000
+
+        log.info(
+            "naive mode: %d chunks, retrieval=%.0fms generation=%.0fms",
+            len(chunks),
+            retrieval_ms,
+            generation_ms,
+        )
+        return AnswerResult(answer, chunks, "naive", retrieval_ms, generation_ms)

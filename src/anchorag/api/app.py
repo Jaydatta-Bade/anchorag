@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from anchorag import __version__
+from anchorag.agentic import AgenticRag
 from anchorag.config import get_settings
 from anchorag.grounding.service import generate_grounded
 from anchorag.ingestion import db
@@ -17,11 +18,6 @@ from anchorag.retrieval.reranker import BgeReranker
 from anchorag.retrieval.router import QueryRouter, RouterError
 
 log = logging.getLogger(__name__)
-
-# Agentic mode isn't built yet (Phase 6) — the router still classifies
-# queries as "agentic", but until that pipeline exists, routing here falls
-# back to hybrid. This is a documented, logged fallback, not a silent one.
-AGENTIC_FALLBACK: Literal["hybrid"] = "hybrid"
 
 
 class QueryRequest(BaseModel):
@@ -57,6 +53,7 @@ class QueryResponse(BaseModel):
     mode: str
     routed_mode: str | None = None
     routing_reasoning: str | None = None
+    sub_questions: list[str] | None = None
     chunks: list[ChunkResponse]
     grounding: GroundingResponse
     retrieval_ms: float
@@ -102,16 +99,18 @@ def create_app() -> FastAPI:
                 raise HTTPException(status_code=502, detail=f"Routing failed: {exc}") from exc
             routed_mode = decision.mode
             routing_reasoning = decision.reasoning
-            effective_mode = AGENTIC_FALLBACK if decision.mode == "agentic" else decision.mode
-            if decision.mode == "agentic":
-                log.info(
-                    "agentic mode not yet implemented — falling back to %s for query=%r",
-                    AGENTIC_FALLBACK,
-                    request.query,
-                )
+            effective_mode = decision.mode
 
+        sub_questions: list[str] | None = None
         async with app.state.pool.acquire() as conn:
-            if effective_mode == "hybrid":
+            if effective_mode == "agentic":
+                agentic = AgenticRag(app.state.embedder, app.state.reranker, llm)
+                chunks, sub_questions, timings = await agentic.retrieve(
+                    conn, request.query, k=request.k
+                )
+                retrieval_ms = timings.get("planning_ms", 0.0) + timings.get("retrieval_ms", 0.0)
+                rerank_ms = timings.get("fusion_ms", 0.0)
+            elif effective_mode == "hybrid":
                 rag = HybridRag(app.state.embedder, app.state.reranker, llm)
                 chunks, retrieval_ms, rerank_ms = await rag.retrieve(
                     conn, request.query, k=request.k
@@ -130,6 +129,7 @@ def create_app() -> FastAPI:
             mode=effective_mode,
             routed_mode=routed_mode,
             routing_reasoning=routing_reasoning,
+            sub_questions=sub_questions,
             chunks=[
                 ChunkResponse(
                     chunk_id=c.chunk_id,

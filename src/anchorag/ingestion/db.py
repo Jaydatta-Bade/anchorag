@@ -116,6 +116,17 @@ async def insert_chunks(
     )
 
 
+async def get_chunk_embeddings(
+    conn: asyncpg.Connection, chunk_ids: list[int]
+) -> dict[int, list[float]]:
+    """Fetch stored embeddings for a set of chunk IDs (for MMR diversity —
+    reuses the vectors already computed at ingestion, no re-embedding)."""
+    if not chunk_ids:
+        return {}
+    rows = await conn.fetch("SELECT id, embedding FROM chunks WHERE id = ANY($1)", chunk_ids)
+    return {r["id"]: list(r["embedding"]) for r in rows}
+
+
 async def counts(conn: asyncpg.Connection) -> tuple[int, int]:
     papers = await conn.fetchval("SELECT count(*) FROM papers")
     chunks = await conn.fetchval("SELECT count(*) FROM chunks")

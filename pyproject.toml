@@ -16,6 +16,7 @@ dependencies = [
     "pgvector>=0.4.2",
     "pyarrow>=24.0.0",
     "google-genai>=2.10.0",
+    "langgraph>=1.2.7",
 ]
 
 [dependency-groups]

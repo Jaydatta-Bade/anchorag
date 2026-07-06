@@ -31,7 +31,7 @@ from anchorag.config import get_settings
 from anchorag.ingestion import db
 from anchorag.llm import build_llm
 from anchorag.llm.client import LLM
-from eval.llm_retry import RetryingLLM
+from eval.llm_retry import RETRYABLE_ERRORS, RetryingLLM
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +96,14 @@ def _strip_fences(text: str) -> str:
 
 
 async def _ask_question(llm: LLM, prompt: str) -> str | None:
-    raw = await llm.generate(prompt)
+    try:
+        raw = await llm.generate(prompt)
+    except RETRYABLE_ERRORS as exc:
+        # RetryingLLM already retried; this means it's genuinely exhausted.
+        # One stubborn chunk shouldn't abort a 50-query batch — skip it
+        # loudly (logged) and let the caller move to the next candidate.
+        log.warning("Golden-set generation: LLM call failed after retries: %r", exc)
+        return None
     try:
         payload = json.loads(_strip_fences(raw))
     except json.JSONDecodeError:

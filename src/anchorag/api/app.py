@@ -3,6 +3,9 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from google.genai.errors import APIError as GenaiAPIError
+from openai import APIError as OpenAIAPIError
 from pydantic import BaseModel, Field
 
 from anchorag import __version__
@@ -75,6 +78,16 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(title="AnchorAG", version=__version__, lifespan=lifespan)
 
+    # Permissive for local dev / the Phase 9 frontend calling this API
+    # directly from the browser. Tighten to specific origins before any
+    # real deployment (Phase 10).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
@@ -107,28 +120,39 @@ def create_app() -> FastAPI:
             effective_mode = decision.mode
 
         sub_questions: list[str] | None = None
-        async with app.state.pool.acquire() as conn:
-            if effective_mode == "agentic":
-                agentic = AgenticRag(app.state.embedder, app.state.reranker, llm)
-                chunks, sub_questions, timings = await agentic.retrieve(
-                    conn, request.query, k=request.k
-                )
-                retrieval_ms = timings.get("planning_ms", 0.0) + timings.get("retrieval_ms", 0.0)
-                rerank_ms = timings.get("fusion_ms", 0.0)
-            elif effective_mode == "hybrid":
-                rag = HybridRag(app.state.embedder, app.state.reranker, llm)
-                chunks, retrieval_ms, rerank_ms = await rag.retrieve(
-                    conn, request.query, k=request.k
-                )
-            else:
-                naive = NaiveRag(app.state.embedder, llm)
-                chunks, retrieval_ms = await naive.retrieve(conn, request.query, k=request.k)
-                rerank_ms = 0.0
+        try:
+            async with app.state.pool.acquire() as conn:
+                if effective_mode == "agentic":
+                    agentic = AgenticRag(app.state.embedder, app.state.reranker, llm)
+                    chunks, sub_questions, timings = await agentic.retrieve(
+                        conn, request.query, k=request.k
+                    )
+                    retrieval_ms = timings.get("planning_ms", 0.0) + timings.get(
+                        "retrieval_ms", 0.0
+                    )
+                    rerank_ms = timings.get("fusion_ms", 0.0)
+                elif effective_mode == "hybrid":
+                    rag = HybridRag(app.state.embedder, app.state.reranker, llm)
+                    chunks, retrieval_ms, rerank_ms = await rag.retrieve(
+                        conn, request.query, k=request.k
+                    )
+                else:
+                    naive = NaiveRag(app.state.embedder, llm)
+                    chunks, retrieval_ms = await naive.retrieve(conn, request.query, k=request.k)
+                    rerank_ms = 0.0
 
-        # All modes share the grounding layer: cited generation + verification.
-        generation = await generate_grounded(
-            llm, request.query, {c.chunk_id: c.text for c in chunks}
-        )
+            # All modes share the grounding layer: cited generation + verification.
+            generation = await generate_grounded(
+                llm, request.query, {c.chunk_id: c.text for c in chunks}
+            )
+        except (OpenAIAPIError, GenaiAPIError) as exc:
+            # Fail loud (logged with full traceback), but the client gets a
+            # clean error response instead of a raw 500 + stack trace —
+            # consistent with the router's error handling above.
+            log.exception("LLM provider call failed for query=%r", request.query)
+            raise HTTPException(
+                status_code=502, detail=f"LLM provider request failed: {exc}"
+            ) from exc
         return QueryResponse(
             answer=generation.answer,
             mode=effective_mode,

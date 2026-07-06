@@ -42,3 +42,23 @@ def test_query_without_llm_key_fails_loud(client: TestClient, monkeypatch) -> No
 def test_query_validates_input(client: TestClient) -> None:
     assert client.post("/query", json={"query": ""}).status_code == 422
     assert client.post("/query", json={"query": "x", "k": 0}).status_code == 422
+
+
+def test_llm_provider_failure_returns_clean_502_not_raw_500(
+    client: TestClient, monkeypatch
+) -> None:
+    # Regression: an LLM timeout used to bubble up as an unhandled 500 with
+    # a raw Python traceback instead of a clean, client-readable error.
+    import httpx
+    from openai import APITimeoutError
+
+    import anchorag.api.app as app_module
+
+    class FailingLLM:
+        async def generate(self, prompt: str) -> str:
+            raise APITimeoutError(httpx.Request("POST", "https://api.moonshot.ai/v1"))
+
+    monkeypatch.setattr(app_module, "build_llm", lambda *a, **kw: FailingLLM())
+    response = client.post("/query", json={"query": "what is entropy?", "mode": "naive"})
+    assert response.status_code == 502
+    assert "LLM provider request failed" in response.json()["detail"]

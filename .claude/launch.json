@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "anchorag-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "uvicorn", "anchorag.api.app:app", "--port", "8000"],
+      "port": 8000
+    },
+    {
+      "name": "anchorag-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
+      "port": 3000
+    }
+  ]
+}

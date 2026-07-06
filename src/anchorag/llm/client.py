@@ -49,7 +49,7 @@ class KimiLLM:
         api_key: str,
         model: str = "kimi-k2.6",
         base_url: str = KIMI_BASE_URL,
-        timeout: float = 60.0,
+        timeout: float = 30.0,
     ) -> None:
         from openai import AsyncOpenAI
 

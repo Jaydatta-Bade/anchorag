@@ -2,10 +2,15 @@
 
 Batch jobs (golden dataset generation, benchmark runs) make dozens to
 hundreds of sequential LLM calls, so a transient provider error ("high
-demand" 503s were observed in practice) shouldn't abort the whole run.
-Deliberately NOT applied to the shared anchorag.llm.client used by the live
-query API — a live query should fail loud immediately, not retry silently
-for up to a minute while a user waits.
+demand" 503s, and observed timeouts on some Kimi calls with no clear
+pattern) shouldn't abort the whole run. Deliberately NOT applied to the
+shared anchorag.llm.client used by the live query API — a live query should
+fail loud immediately, not retry silently while a user waits.
+
+Delays kept short (not exponential-to-minutes): Kimi calls that succeed
+typically resolve in 5-30s, and calls that hang do so indefinitely rather
+than merely slowly, so a short per-attempt timeout (see KimiLLM) plus quick
+retries clears a bad connection faster than a long backoff would.
 """
 
 import asyncio
@@ -18,7 +23,7 @@ from anchorag.llm.client import LLM
 
 log = logging.getLogger(__name__)
 
-RETRY_DELAYS_S = (5, 15, 30)
+RETRY_DELAYS_S = (3, 8, 15)
 RETRYABLE_ERRORS = (ServerError, APITimeoutError)
 
 

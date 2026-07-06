@@ -11,6 +11,14 @@ alone take hours. This harness uses smaller candidate pools (tunable via
 run tractable; the trade-off is explicit and the values used are recorded
 in the results file so the numbers are reproducible and honestly qualified.
 
+Concurrency (ADR-style note): query x mode combinations run concurrently
+(bounded by --concurrency) via a connection pool, not one at a time over a
+single connection — sequential execution made total wall time the SUM of
+every call's latency, and occasional multi-minute LLM retries turned a
+150-combination run into hours. A single asyncpg Connection can't serve
+concurrent queries ("another operation is in progress"), so this needs
+db.create_pool(), not db.connect().
+
 Usage:
     uv run python -m eval.run_benchmarks --k 5
 """
@@ -60,11 +68,15 @@ async def run_one(mode: str, rag, conn, question: str, k: int) -> tuple[list, li
     )
 
 
+DEFAULT_CONCURRENCY = 2
+
+
 async def run_benchmarks(
     k: int,
     hybrid_candidates: int,
     agentic_sub_k: int,
     agentic_candidates: int,
+    concurrency: int = DEFAULT_CONCURRENCY,
 ) -> tuple[list[QueryResult], dict]:
     queries = json.loads(GOLDEN_DATASET_PATH.read_text())
     if len(queries) < 50:
@@ -90,45 +102,59 @@ async def run_benchmarks(
         ),
     }
 
-    conn = await db.connect(settings.database_url)
-    results: list[QueryResult] = []
-    try:
-        total = len(queries) * len(rags)
-        done = 0
-        for query in queries:
-            for mode, rag in rags.items():
-                t0 = time.perf_counter()
-                try:
-                    chunks, sub_questions, timings = await run_one(
-                        mode, rag, conn, query["question"], k
-                    )
-                    chunks_by_id = {c.chunk_id: c.text for c in chunks}
-                    generation = await generate_grounded(llm, query["question"], chunks_by_id)
-                    result = QueryResult(
-                        query_id=query["id"],
-                        complexity=query["complexity"],
-                        mode=mode,
-                        source_paper_ids=query["source_paper_ids"],
-                        retrieved_paper_ids=[c.paper_id for c in chunks],
-                        chunk_id_to_paper_id={c.chunk_id: c.paper_id for c in chunks},
-                        report=generation.report,
-                        retrieval_ms=timings["retrieval_ms"],
-                        rerank_ms=timings["rerank_ms"],
-                        generation_ms=generation.generation_ms,
-                        sub_questions=sub_questions,
-                    )
-                    results.append(result)
-                except Exception:
-                    # Fail loud in logs, but don't let one bad query kill a
-                    # multi-hour run — the aggregate will simply have one
-                    # fewer sample for that mode, and it's logged clearly.
-                    log.exception("Benchmark query failed: mode=%s id=%s", mode, query["id"])
-                done += 1
-                elapsed = time.perf_counter() - t0
-                log.info("[%d/%d] mode=%s id=%s (%.1fs)", done, total, mode, query["id"], elapsed)
-    finally:
-        await conn.close()
+    pool = await db.create_pool(settings.database_url)
+    semaphore = asyncio.Semaphore(concurrency)
+    total = len(queries) * len(rags)
+    progress = {"done": 0}
 
+    async def run_combo(query: dict, mode: str, rag) -> QueryResult | None:
+        async with semaphore, pool.acquire() as conn:
+            t0 = time.perf_counter()
+            result = None
+            try:
+                chunks, sub_questions, timings = await run_one(
+                    mode, rag, conn, query["question"], k
+                )
+                chunks_by_id = {c.chunk_id: c.text for c in chunks}
+                generation = await generate_grounded(llm, query["question"], chunks_by_id)
+                result = QueryResult(
+                    query_id=query["id"],
+                    complexity=query["complexity"],
+                    mode=mode,
+                    source_paper_ids=query["source_paper_ids"],
+                    retrieved_paper_ids=[c.paper_id for c in chunks],
+                    chunk_id_to_paper_id={c.chunk_id: c.paper_id for c in chunks},
+                    report=generation.report,
+                    retrieval_ms=timings["retrieval_ms"],
+                    rerank_ms=timings["rerank_ms"],
+                    generation_ms=generation.generation_ms,
+                    sub_questions=sub_questions,
+                )
+            except Exception:
+                # Fail loud in logs, but don't let one bad query kill the
+                # whole run — the aggregate simply has one fewer sample for
+                # that mode, and it's logged clearly.
+                log.exception("Benchmark query failed: mode=%s id=%s", mode, query["id"])
+            progress["done"] += 1
+            elapsed = time.perf_counter() - t0
+            log.info(
+                "[%d/%d] mode=%s id=%s (%.1fs)",
+                progress["done"],
+                total,
+                mode,
+                query["id"],
+                elapsed,
+            )
+            return result
+
+    try:
+        raw_results = await asyncio.gather(
+            *(run_combo(query, mode, rag) for query in queries for mode, rag in rags.items())
+        )
+    finally:
+        await pool.close()
+
+    results = [r for r in raw_results if r is not None]
     summary = aggregate(results)
     summary["_run_config"] = {
         "k": k,
@@ -148,11 +174,18 @@ def main() -> None:
     parser.add_argument("--hybrid-candidates", type=int, default=20)
     parser.add_argument("--agentic-sub-k", type=int, default=3)
     parser.add_argument("--agentic-candidates", type=int, default=12)
+    parser.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     results, summary = asyncio.run(
-        run_benchmarks(args.k, args.hybrid_candidates, args.agentic_sub_k, args.agentic_candidates)
+        run_benchmarks(
+            args.k,
+            args.hybrid_candidates,
+            args.agentic_sub_k,
+            args.agentic_candidates,
+            concurrency=args.concurrency,
+        )
     )
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

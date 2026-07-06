@@ -159,68 +159,113 @@ async def _sample_cross_paper_pairs(conn, n: int) -> list[tuple[dict, dict]]:
     return pairs
 
 
+DEFAULT_CONCURRENCY = 2
+
+
+async def _ask_bounded(llm: LLM, prompt: str, semaphore: asyncio.Semaphore) -> str | None:
+    async with semaphore:
+        return await _ask_question(llm, prompt)
+
+
 async def generate(
-    n_simple: int, n_complex: int, n_multi_hop: int, database_url: str, llm: LLM
+    n_simple: int,
+    n_complex: int,
+    n_multi_hop: int,
+    database_url: str,
+    llm: LLM,
+    concurrency: int = DEFAULT_CONCURRENCY,
 ) -> list[GoldenQuery]:
+    """Sample candidates for all three tiers, then fire the LLM calls
+    concurrently (bounded by `concurrency`) rather than one at a time.
+
+    Sequential calls made total wall time the SUM of every call's latency —
+    with Kimi occasionally taking 30-150s per call (retries included) that
+    made a 50-query run take hours. Concurrency makes wall time scale with
+    the slowest *batch*, not the sum of every individual call.
+    """
     conn = await db.connect(database_url)
-    queries: list[GoldenQuery] = []
     try:
         simple_chunks = await _sample_single_chunks(conn, n_simple * 2)  # oversample for skips
-        for i, chunk in enumerate(simple_chunks):
-            if len([q for q in queries if q.complexity == "simple"]) >= n_simple:
-                break
-            question = await _ask_question(llm, SIMPLE_PROMPT.format(text=chunk["text"]))
-            if question is None:
-                continue
-            queries.append(
-                GoldenQuery(
-                    id=f"simple-{i}",
-                    question=question,
-                    complexity="simple",
-                    source_chunk_ids=[chunk["id"]],
-                    source_paper_ids=[chunk["paper_id"]],
-                )
-            )
-
         complex_pairs = await _sample_same_paper_pairs(conn, n_complex * 2)
-        for i, (chunk_a, chunk_b) in enumerate(complex_pairs):
-            if len([q for q in queries if q.complexity == "complex"]) >= n_complex:
-                break
-            question = await _ask_question(
-                llm, COMPLEX_PROMPT.format(text_a=chunk_a["text"], text_b=chunk_b["text"])
-            )
-            if question is None:
-                continue
-            queries.append(
-                GoldenQuery(
-                    id=f"complex-{i}",
-                    question=question,
-                    complexity="complex",
-                    source_chunk_ids=[chunk_a["id"], chunk_b["id"]],
-                    source_paper_ids=[chunk_a["paper_id"]],
-                )
-            )
-
         multihop_pairs = await _sample_cross_paper_pairs(conn, n_multi_hop * 2)
-        for i, (chunk_a, chunk_b) in enumerate(multihop_pairs):
-            if len([q for q in queries if q.complexity == "multi_hop"]) >= n_multi_hop:
-                break
-            question = await _ask_question(
-                llm, MULTIHOP_PROMPT.format(text_a=chunk_a["text"], text_b=chunk_b["text"])
-            )
-            if question is None:
-                continue
-            queries.append(
-                GoldenQuery(
-                    id=f"multihop-{i}",
-                    question=question,
-                    complexity="multi_hop",
-                    source_chunk_ids=[chunk_a["id"], chunk_b["id"]],
-                    source_paper_ids=[chunk_a["paper_id"], chunk_b["paper_id"]],
-                )
-            )
     finally:
         await conn.close()
+
+    semaphore = asyncio.Semaphore(concurrency)
+
+    simple_questions = await asyncio.gather(
+        *(
+            _ask_bounded(llm, SIMPLE_PROMPT.format(text=chunk["text"]), semaphore)
+            for chunk in simple_chunks
+        )
+    )
+    complex_questions = await asyncio.gather(
+        *(
+            _ask_bounded(
+                llm,
+                COMPLEX_PROMPT.format(text_a=a["text"], text_b=b["text"]),
+                semaphore,
+            )
+            for a, b in complex_pairs
+        )
+    )
+    multihop_questions = await asyncio.gather(
+        *(
+            _ask_bounded(
+                llm,
+                MULTIHOP_PROMPT.format(text_a=a["text"], text_b=b["text"]),
+                semaphore,
+            )
+            for a, b in multihop_pairs
+        )
+    )
+
+    queries: list[GoldenQuery] = []
+    for i, (chunk, question) in enumerate(zip(simple_chunks, simple_questions, strict=True)):
+        if question is None or len([q for q in queries if q.complexity == "simple"]) >= n_simple:
+            continue
+        queries.append(
+            GoldenQuery(
+                id=f"simple-{i}",
+                question=question,
+                complexity="simple",
+                source_chunk_ids=[chunk["id"]],
+                source_paper_ids=[chunk["paper_id"]],
+            )
+        )
+
+    for i, ((chunk_a, chunk_b), question) in enumerate(
+        zip(complex_pairs, complex_questions, strict=True)
+    ):
+        if question is None or len([q for q in queries if q.complexity == "complex"]) >= n_complex:
+            continue
+        queries.append(
+            GoldenQuery(
+                id=f"complex-{i}",
+                question=question,
+                complexity="complex",
+                source_chunk_ids=[chunk_a["id"], chunk_b["id"]],
+                source_paper_ids=[chunk_a["paper_id"]],
+            )
+        )
+
+    for i, ((chunk_a, chunk_b), question) in enumerate(
+        zip(multihop_pairs, multihop_questions, strict=True)
+    ):
+        if (
+            question is None
+            or len([q for q in queries if q.complexity == "multi_hop"]) >= n_multi_hop
+        ):
+            continue
+        queries.append(
+            GoldenQuery(
+                id=f"multihop-{i}",
+                question=question,
+                complexity="multi_hop",
+                source_chunk_ids=[chunk_a["id"], chunk_b["id"]],
+                source_paper_ids=[chunk_a["paper_id"], chunk_b["paper_id"]],
+            )
+        )
     return queries
 
 
@@ -229,6 +274,7 @@ def main() -> None:
     parser.add_argument("--n-simple", type=int, default=25)
     parser.add_argument("--n-complex", type=int, default=15)
     parser.add_argument("--n-multi-hop", type=int, default=10)
+    parser.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -243,7 +289,14 @@ def main() -> None:
     )
 
     queries = asyncio.run(
-        generate(args.n_simple, args.n_complex, args.n_multi_hop, settings.database_url, llm)
+        generate(
+            args.n_simple,
+            args.n_complex,
+            args.n_multi_hop,
+            settings.database_url,
+            llm,
+            concurrency=args.concurrency,
+        )
     )
 
     total_wanted = args.n_simple + args.n_complex + args.n_multi_hop

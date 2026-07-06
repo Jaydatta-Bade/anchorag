@@ -101,6 +101,8 @@ def create_app() -> FastAPI:
                 settings.generation_model,
                 settings.moonshot_api_key,
                 settings.moonshot_model,
+                settings.openai_api_key,
+                settings.openai_model,
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc

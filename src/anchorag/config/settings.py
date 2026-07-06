@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,9 @@ class Settings(BaseSettings):
     generation_model: str = "gemini-2.5-flash"
     moonshot_api_key: str | None = None
     moonshot_model: str = "kimi-k2.6"
+    openai_api_key: str | None = None
+    # .env uses OPENAI_MODEL_NAME (matching the OpenAI SDK's own conventions).
+    openai_model: str = Field(default="gpt-5.4-mini", validation_alias="OPENAI_MODEL_NAME")
 
 
 @lru_cache

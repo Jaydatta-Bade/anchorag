@@ -89,6 +89,8 @@ async def run_benchmarks(
             settings.generation_model,
             settings.moonshot_api_key,
             settings.moonshot_model,
+            settings.openai_api_key,
+            settings.openai_model,
         )
     )
     embedder = BgeM3Embedder()

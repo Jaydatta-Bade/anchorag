@@ -45,11 +45,19 @@ class KimiLLM:
     """Moonshot's Kimi models via their OpenAI-compatible Chat Completions API."""
 
     def __init__(
-        self, api_key: str, model: str = "kimi-k2.6", base_url: str = KIMI_BASE_URL
+        self,
+        api_key: str,
+        model: str = "kimi-k2.6",
+        base_url: str = KIMI_BASE_URL,
+        timeout: float = 60.0,
     ) -> None:
         from openai import AsyncOpenAI
 
-        self._client = AsyncOpenAI(api_key=api_key, base_url=base_url)
+        # Explicit timeout: a hung request should surface as a catchable
+        # error (retryable in batch scripts, fail-loud in the live API),
+        # not block forever — observed a single call hang indefinitely
+        # with the SDK's default in practice.
+        self._client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=timeout)
         self._model = model
 
     async def generate(self, prompt: str) -> str:

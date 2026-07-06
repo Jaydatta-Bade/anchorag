@@ -12,12 +12,14 @@ import asyncio
 import logging
 
 from google.genai.errors import ServerError
+from openai import APITimeoutError
 
 from anchorag.llm.client import LLM
 
 log = logging.getLogger(__name__)
 
 RETRY_DELAYS_S = (5, 15, 30)
+RETRYABLE_ERRORS = (ServerError, APITimeoutError)
 
 
 class RetryingLLM:
@@ -29,7 +31,7 @@ class RetryingLLM:
         for attempt, delay in enumerate((*self._delays, None)):
             try:
                 return await self._inner.generate(prompt)
-            except ServerError:
+            except RETRYABLE_ERRORS:
                 if delay is None:
                     raise
                 log.warning("LLM call failed (attempt %d), retrying in %ds", attempt + 1, delay)

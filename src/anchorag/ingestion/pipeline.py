@@ -19,6 +19,15 @@ from anchorag.ingestion.embedder import BgeM3Embedder, Embedder
 
 log = logging.getLogger(__name__)
 
+# Safety cap: a small number of arXiv records have pathologically large
+# "article" fields (malformed extraction — e.g. an appendix or reference
+# dump absorbed into the body), which chunk into thousands of pieces and
+# can make a single embed_texts() call run for tens of minutes with no
+# incremental progress visible in the DB. Skipping these outliers (logged,
+# not silent) keeps ingestion tractable; a genuine paper's chunk count is
+# nowhere near this per the ~23 chunks/paper average measured in Phase 1.
+MAX_CHUNKS_PER_PAPER = 300
+
 
 async def ingest(
     input_dir: Path,
@@ -54,6 +63,15 @@ async def ingest(
                     # Fail loud: fetch_corpus filters empty articles, so an
                     # unchunkable article here means a chunker regression.
                     log.error("Paper source_idx=%d produced zero chunks — skipping", source_idx)
+                    continue
+                if len(chunks) > MAX_CHUNKS_PER_PAPER:
+                    log.warning(
+                        "Paper source_idx=%d produced %d chunks (> %d cap) — likely a "
+                        "malformed record, skipping",
+                        source_idx,
+                        len(chunks),
+                        MAX_CHUNKS_PER_PAPER,
+                    )
                     continue
 
                 embeddings = embedder.embed_texts([c.text for c in chunks])

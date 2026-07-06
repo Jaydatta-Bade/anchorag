@@ -14,15 +14,22 @@ from anchorag.llm import build_llm
 from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
 from anchorag.retrieval.reranker import BgeReranker
+from anchorag.retrieval.router import QueryRouter, RouterError
 
 log = logging.getLogger(__name__)
+
+# Agentic mode isn't built yet (Phase 6) — the router still classifies
+# queries as "agentic", but until that pipeline exists, routing here falls
+# back to hybrid. This is a documented, logged fallback, not a silent one.
+AGENTIC_FALLBACK: Literal["hybrid"] = "hybrid"
 
 
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=50)
-    # Explicit mode selection until the query router lands (Phase 5).
-    mode: Literal["naive", "hybrid"] = "naive"
+    # None (default) = let the router decide. Explicit values bypass it —
+    # useful for benchmarking modes head-to-head against the same query.
+    mode: Literal["naive", "hybrid", "agentic"] | None = None
 
 
 class ChunkResponse(BaseModel):
@@ -48,6 +55,8 @@ class GroundingResponse(BaseModel):
 class QueryResponse(BaseModel):
     answer: str
     mode: str
+    routed_mode: str | None = None
+    routing_reasoning: str | None = None
     chunks: list[ChunkResponse]
     grounding: GroundingResponse
     retrieval_ms: float
@@ -81,8 +90,28 @@ def create_app() -> FastAPI:
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+        routed_mode: str | None = None
+        routing_reasoning: str | None = None
+        effective_mode = request.mode
+        if effective_mode is None:
+            try:
+                decision = await QueryRouter(llm).route(request.query)
+            except RouterError as exc:
+                # Fail loud per project principle #4 — a broken router must
+                # surface as an error, not silently pick a mode.
+                raise HTTPException(status_code=502, detail=f"Routing failed: {exc}") from exc
+            routed_mode = decision.mode
+            routing_reasoning = decision.reasoning
+            effective_mode = AGENTIC_FALLBACK if decision.mode == "agentic" else decision.mode
+            if decision.mode == "agentic":
+                log.info(
+                    "agentic mode not yet implemented — falling back to %s for query=%r",
+                    AGENTIC_FALLBACK,
+                    request.query,
+                )
+
         async with app.state.pool.acquire() as conn:
-            if request.mode == "hybrid":
+            if effective_mode == "hybrid":
                 rag = HybridRag(app.state.embedder, app.state.reranker, llm)
                 chunks, retrieval_ms, rerank_ms = await rag.retrieve(
                     conn, request.query, k=request.k
@@ -98,7 +127,9 @@ def create_app() -> FastAPI:
         )
         return QueryResponse(
             answer=generation.answer,
-            mode=request.mode,
+            mode=effective_mode,
+            routed_mode=routed_mode,
+            routing_reasoning=routing_reasoning,
             chunks=[
                 ChunkResponse(
                     chunk_id=c.chunk_id,

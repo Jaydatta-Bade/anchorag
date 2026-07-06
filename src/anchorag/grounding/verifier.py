@@ -80,6 +80,7 @@ def _extract_cited_ids(sentence: str) -> tuple[int, ...]:
         ids.extend(int(m) for m in _INT_RE.findall(block))
     return tuple(ids)
 
+
 # Minimal stopword list — enough to keep coverage scores about content words.
 _STOPWORDS = frozenset(
     [

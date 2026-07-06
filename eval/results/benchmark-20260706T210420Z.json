@@ -1,0 +1,1853 @@
+{
+  "summary": {
+    "naive": {
+      "n_queries": 50,
+      "context_precision": 0.7559999999999999,
+      "context_recall": 0.92,
+      "faithfulness": 0.7495,
+      "citation_accuracy": 0.9822695035460992,
+      "avg_retrieval_ms": 3275.7979857802275,
+      "avg_rerank_ms": 0.0,
+      "avg_generation_ms": 6940.003521679755
+    },
+    "hybrid": {
+      "n_queries": 50,
+      "context_precision": 0.84,
+      "context_recall": 0.93,
+      "faithfulness": 0.7203333333333333,
+      "citation_accuracy": 0.9772727272727273,
+      "avg_retrieval_ms": 3444.064163359726,
+      "avg_rerank_ms": 11878.755383460084,
+      "avg_generation_ms": 5525.6485334002355
+    },
+    "agentic": {
+      "n_queries": 49,
+      "context_precision": 0.7517006802721089,
+      "context_recall": 0.9795918367346939,
+      "faithfulness": 0.767687074829932,
+      "citation_accuracy": 1.0,
+      "avg_retrieval_ms": 24145.021405632902,
+      "avg_rerank_ms": 692.4124294281664,
+      "avg_generation_ms": 6483.9900927352355
+    },
+    "_run_config": {
+      "k": 5,
+      "hybrid_candidates": 20,
+      "agentic_sub_k": 3,
+      "agentic_candidates_per_subq": 12,
+      "n_golden_queries": 50,
+      "n_completed_runs": 149,
+      "n_expected_runs": 150
+    }
+  },
+  "per_query": [
+    {
+      "query_id": "simple-0",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 12065.172375005204,
+      "rerank_ms": 0.0,
+      "generation_ms": 14240.004334002151,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-0",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 228.76420899410732,
+      "rerank_ms": 12499.736458004918,
+      "generation_ms": 1689.7035000001779,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-0",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 8249.412626006233,
+      "rerank_ms": 5693.715541994607,
+      "generation_ms": 1121.9245000029332,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, how is an untrapped surface defined or described?",
+        "What specific condition on the expansions of outgoing and ingoing null geodesics characterizes an untrapped surface according to the passage?"
+      ]
+    },
+    {
+      "query_id": "simple-1",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 168.81525000644615,
+      "rerank_ms": 0.0,
+      "generation_ms": 4428.938040997309,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-1",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 3551.932834001491,
+      "rerank_ms": 5613.316334005503,
+      "generation_ms": 1773.7597919986001,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-1",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 20086.582959003863,
+      "rerank_ms": 42.4043749953853,
+      "generation_ms": 6486.109875004331,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": [
+        "According to the passage, what physical condition or interaction causes the single-particle picture to fail in quantum Hall interferometers?",
+        "According to the passage, what role do edge-state interactions, Coulomb effects, or collective behavior play in making the single-particle picture inappropriate for quantum Hall interferometers?",
+        "According to the passage, what explanation is given for why interference in quantum Hall interferometers cannot be described as the behavior of independent particles?"
+      ]
+    },
+    {
+      "query_id": "simple-2",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 159.65662500093458,
+      "rerank_ms": 0.0,
+      "generation_ms": 939.1355839979951,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-2",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 3485.116541000025,
+      "rerank_ms": 8036.097290998441,
+      "generation_ms": 6897.25516600447,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-2",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 11809.280583001964,
+      "rerank_ms": 49.414332999731414,
+      "generation_ms": 671.1834579982678,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, how many total answers were recorded in the human experiment?",
+        "According to the passage, how many of the recorded answers in the human experiment were correct?"
+      ]
+    },
+    {
+      "query_id": "simple-3",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 5281.466332999116,
+      "rerank_ms": 0.0,
+      "generation_ms": 8240.796124999179,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-3",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 113.62679200101411,
+      "rerank_ms": 7400.884791000863,
+      "generation_ms": 1207.0174580003368,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-3",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 9896.969833003823,
+      "rerank_ms": 39.61945799528621,
+      "generation_ms": 1184.2855420036358,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "What mechanism or symmetry condition in the passage leads to the appearance of flat Andreev bound states on an edge?",
+        "According to the passage, how are the gap-closing points in the edge Brillouin zone related to the existence of flat Andreev bound states between them?"
+      ]
+    },
+    {
+      "query_id": "simple-4",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 148.22558300511446,
+      "rerank_ms": 0.0,
+      "generation_ms": 4455.470666995097,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-4",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 4127.172499996959,
+      "rerank_ms": 9134.86104200274,
+      "generation_ms": 1064.8974170035217,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-4",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 19794.156374999147,
+      "rerank_ms": 221.1672909979825,
+      "generation_ms": 923.5092090020771,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, what is equation (c22) in the discussion of concurrences, and what quantities does the sum in that equation involve?",
+        "According to the passage, what result or property is revealed by the sum in equation (c22) for the concurrences?"
+      ]
+    },
+    {
+      "query_id": "simple-5",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 156.7799579934217,
+      "rerank_ms": 0.0,
+      "generation_ms": 987.208416001522,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-5",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 5290.524915995775,
+      "rerank_ms": 7177.8003750005155,
+      "generation_ms": 7263.6329580054735,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-5",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 18660.893416999897,
+      "rerank_ms": 82.25387499987846,
+      "generation_ms": 5526.303083002858,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, what is the typical average contact number of disordered packings of frictionless spheres at the onset of jamming?",
+        "How does the passage describe the onset of jamming for disordered packings of frictionless spheres in relation to their average contact number?"
+      ]
+    },
+    {
+      "query_id": "simple-6",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 142.99591600138228,
+      "rerank_ms": 0.0,
+      "generation_ms": 901.608041000145,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-6",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 96.48391600057948,
+      "rerank_ms": 6517.155083995021,
+      "generation_ms": 5689.117084002646,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-6",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 15982.016624999233,
+      "rerank_ms": 52.01587500050664,
+      "generation_ms": 14696.42875000136,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "What time did the passage say the forward shock was detected at 1 AU on 17 January 2005?",
+        "According to the passage, when on 17 January 2005 was the forward shock detected at 1 AU?"
+      ]
+    },
+    {
+      "query_id": "simple-7",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 5215.876417001709,
+      "rerank_ms": 0.0,
+      "generation_ms": 1466.4810829999624,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-7",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 152.4227920017438,
+      "rerank_ms": 13122.805749997497,
+      "generation_ms": 1046.716832999664,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-7",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 17261.677583002893,
+      "rerank_ms": 122.20845899719279,
+      "generation_ms": 1581.5996250021271,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the passage, what physical quantity is represented by the isovector generalized form factor?",
+        "According to the passage, what is the empirical value of that quantity?"
+      ]
+    },
+    {
+      "query_id": "simple-8",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 385.2945830003591,
+      "rerank_ms": 0.0,
+      "generation_ms": 7681.13391699444,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-8",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 8280.062749996432,
+      "rerank_ms": 15323.520000005374,
+      "generation_ms": 1589.6092920011142,
+      "all_grounded": false,
+      "n_claims": 15,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-8",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 21745.798666001065,
+      "rerank_ms": 321.2255420003203,
+      "generation_ms": 2256.555291998666,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": [
+        "According to the passage, which collaborators are listed, and what email affiliations are associated with each collaborator?",
+        "Which collaborator in the passage has the email affiliation xmath196?"
+      ]
+    },
+    {
+      "query_id": "simple-9",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 521.817832996021,
+      "rerank_ms": 0.0,
+      "generation_ms": 13037.724249996245,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-9",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 8183.20125000173,
+      "rerank_ms": 12362.225875003787,
+      "generation_ms": 2322.9419580020476,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-9",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 13695.965958009765,
+      "rerank_ms": 61.47287500061793,
+      "generation_ms": 1274.741166002059,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "What institution is named in the passage with the address Leeds, LS2 9JT, UK?",
+        "Which institution is associated with the location Leeds, LS2 9JT, UK in the passage?"
+      ]
+    },
+    {
+      "query_id": "simple-10",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 211.9697080051992,
+      "rerank_ms": 0.0,
+      "generation_ms": 6759.585917003278,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-10",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 6524.571458001446,
+      "rerank_ms": 9495.849333005026,
+      "generation_ms": 1435.0298749996,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-10",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 9793.92620800354,
+      "rerank_ms": 77.38891700137174,
+      "generation_ms": 799.285332999716,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, are younger starbursts associated with AGN radiating at lower efficiency or at higher efficiency?",
+        "What relationship does the passage describe between AGN radiative efficiency and the age of the associated starbursts?"
+      ]
+    },
+    {
+      "query_id": "simple-11",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 430.69775000185473,
+      "rerank_ms": 0.0,
+      "generation_ms": 4657.839083993167,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-11",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 4621.611125003255,
+      "rerank_ms": 11388.55008399696,
+      "generation_ms": 1371.75254199974,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-11",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 32217.66375000152,
+      "rerank_ms": 128.9688750039204,
+      "generation_ms": 7173.203792001004,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, what value of xmath210 is dictated by the hard-wall model calculation of the meson mass?",
+        "According to the passage, what value of xmath194 produces the experimental xmath193?",
+        "According to the passage, what pion radius is obtained when the xmath210 value from the hard-wall model meson-mass calculation is used together with the xmath194 value that produces the experimental xmath193?"
+      ]
+    },
+    {
+      "query_id": "simple-12",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 396.1197919998085,
+      "rerank_ms": 0.0,
+      "generation_ms": 1086.7000420039403,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-12",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 169.68616699887207,
+      "rerank_ms": 8990.456416999223,
+      "generation_ms": 15466.150583000854,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-12",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 18196.624792006332,
+      "rerank_ms": 69.43900000624126,
+      "generation_ms": 1144.9641669969424,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "What numerical perturbation setup or perturbation mode is used in the paper when studying the general relativistic Miyamoto-Nagai disk?",
+        "Does the paper describe the perturbation as radial, vertical, axisymmetric, non-axisymmetric, or another specific type for the general relativistic Miyamoto-Nagai disk?"
+      ]
+    },
+    {
+      "query_id": "simple-13",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 5348.710165999364,
+      "rerank_ms": 0.0,
+      "generation_ms": 8438.262292002037,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-13",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 102.6262500017765,
+      "rerank_ms": 7109.508957997605,
+      "generation_ms": 1164.8316249993513,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-13",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 10177.472790994216,
+      "rerank_ms": 7723.831916999188,
+      "generation_ms": 1260.3386659975513,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "In the calculations of the electronic structure, what kinetic energy cutoff was used for the plane-wave basis set?",
+        "What specific kinetic energy cutoff value was chosen for the plane-wave basis set in the electronic structure calculations?"
+      ]
+    },
+    {
+      "query_id": "simple-14",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 152.34979199885856,
+      "rerank_ms": 0.0,
+      "generation_ms": 4221.164084003249,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-14",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 4650.781500000448,
+      "rerank_ms": 7585.688125000161,
+      "generation_ms": 1595.3904999987572,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-14",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 9606.054292002227,
+      "rerank_ms": 64.60812500154134,
+      "generation_ms": 1476.574416999938,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the passage, what processing steps were applied to the spectra after the basic calibrated data images were prepared?",
+        "According to the passage, how were the processed spectra combined or organized into spectral maps?"
+      ]
+    },
+    {
+      "query_id": "simple-15",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 178.6390829947777,
+      "rerank_ms": 0.0,
+      "generation_ms": 4692.444667001837,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-15",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 4598.743957998522,
+      "rerank_ms": 13967.944332995103,
+      "generation_ms": 1397.8572080013691,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-15",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 30945.788499993796,
+      "rerank_ms": 79.83529099874431,
+      "generation_ms": 34891.91470800142,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "In the passage, what set is obtained from a given irreducible generalized permutation by composing the maps that are described?",
+        "In the passage, what is the equivalence relation generated by bijective renumbering maps on that set of irreducible generalized permutations, and what quotient does it define?",
+        "In the passage, what name is given to the quotient of the set of irreducible generalized permutations by the equivalence relation generated by bijective renumbering maps?"
+      ]
+    },
+    {
+      "query_id": "simple-16",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 403.1276669993531,
+      "rerank_ms": 0.0,
+      "generation_ms": 1078.0417499991017,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-16",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 4227.126582998608,
+      "rerank_ms": 10241.572208004072,
+      "generation_ms": 14919.788792001782,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-16",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 12018.771832990751,
+      "rerank_ms": 69.89633299963316,
+      "generation_ms": 1105.4763749998529,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the paper, what specific type of inverse problem is the new globally convergent method developed for?",
+        "According to the paper, what kind of data is used by the new globally convergent method?"
+      ]
+    },
+    {
+      "query_id": "simple-17",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 164.98683400277514,
+      "rerank_ms": 0.0,
+      "generation_ms": 1002.5356670012116,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-17",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 200.73029199556913,
+      "rerank_ms": 9432.657666999148,
+      "generation_ms": 1337.4981669985573,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-17",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 16908.587749996514,
+      "rerank_ms": 65.5239170009736,
+      "generation_ms": 1436.6557920002379,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, how does the curvature scalar behave near the universe\u2019s phase transition?",
+        "According to the passage, what physical interpretation is given for the curvature scalar\u2019s behavior during the universe\u2019s phase transition?"
+      ]
+    },
+    {
+      "query_id": "simple-18",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 7282.525249996979,
+      "rerank_ms": 0.0,
+      "generation_ms": 1386.619917000644,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-18",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 168.5507919974043,
+      "rerank_ms": 10660.078916997008,
+      "generation_ms": 8082.837417001429,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-18",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 31899.760499996773,
+      "rerank_ms": 73.52575000550132,
+      "generation_ms": 7324.65937500092,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, what is the pairing gap predicted by FTBCS1 theory at zero angular momentum in the absence of quasiparticle number fluctuations?",
+        "According to the passage, how do quasiparticle number fluctuations affect the pairing gap in FTBCS1 theory at zero angular momentum?",
+        "According to the passage, what overall conclusion can be drawn about the pairing gap in FTBCS1 theory at zero angular momentum when quasiparticle number fluctuations are included?"
+      ]
+    },
+    {
+      "query_id": "simple-19",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 6335.187582997605,
+      "rerank_ms": 0.0,
+      "generation_ms": 6776.103124997462,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-19",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 109.75400000461377,
+      "rerank_ms": 7244.141875002242,
+      "generation_ms": 1514.4552499987185,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-19",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 30374.4641259982,
+      "rerank_ms": 142.72916699701454,
+      "generation_ms": 8303.371333000541,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "In the passage, what is the system continuing along when moving on the upper stable branch in x7?",
+        "According to the passage, what happens to stability on the upper stable branch in x7 before the next change occurs?",
+        "What type of bifurcation is identified in the passage when the system continues along the upper stable branch in x7 and encounters another switch in stability?"
+      ]
+    },
+    {
+      "query_id": "simple-20",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 167.6215420011431,
+      "rerank_ms": 0.0,
+      "generation_ms": 5069.347915996332,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-20",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 9542.593999998644,
+      "rerank_ms": 9592.307541999617,
+      "generation_ms": 5863.37641699356,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-20",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 21637.83033299842,
+      "rerank_ms": 129.08041599439457,
+      "generation_ms": 12199.52750000084,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, what is Inglis, Richardson, and Saxl\u2019s theorem in general about the conjugacy class of an element and induced representations or related group-theoretic objects?",
+        "In the passage, what is meant by a fixed-point-free involution, and what special properties does such an element have in the relevant group or action?",
+        "When the conjugacy class element in Inglis, Richardson, and Saxl\u2019s theorem is a fixed-point-free involution, what specific statement does the theorem make?"
+      ]
+    },
+    {
+      "query_id": "simple-21",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 8350.988041995151,
+      "rerank_ms": 0.0,
+      "generation_ms": 6220.10295799555,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-21",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 139.3046669982141,
+      "rerank_ms": 12180.435207999835,
+      "generation_ms": 1817.8293340024538,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-21",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 11365.306541010796,
+      "rerank_ms": 293.49745900253765,
+      "generation_ms": 12257.106750003004,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, how is the partition function of a bond-decorated Ising model expressed in terms of the partition function of the original bare Ising model?",
+        "According to the passage, what additional factor or mapping connects the bond-decorated Ising model partition function to the bare Ising model partition function?"
+      ]
+    },
+    {
+      "query_id": "simple-22",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 4897.578500000236,
+      "rerank_ms": 0.0,
+      "generation_ms": 4668.406500000856,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-22",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 383.4299590016599,
+      "rerank_ms": 12161.853083998722,
+      "generation_ms": 1528.9864590013167,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-22",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 14360.607333997905,
+      "rerank_ms": 99.02291600155877,
+      "generation_ms": 12176.688750005269,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "According to the passage, what two gravitational-wave detectors does the Rome group operate?",
+        "Where is each of the two gravitational-wave detectors operated by the Rome group located?"
+      ]
+    },
+    {
+      "query_id": "simple-23",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 7020.900374998746,
+      "rerank_ms": 0.0,
+      "generation_ms": 5824.845750001259,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-23",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 117.06083299941383,
+      "rerank_ms": 12149.61041600327,
+      "generation_ms": 1008.3642500030692,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-23",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 15766.584748998866,
+      "rerank_ms": 11842.017541996029,
+      "generation_ms": 1323.452709002595,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": [
+        "What passage or source text provides the details about the AV18 potential, the three-body problem, and the Jacobi basis calculation?",
+        "According to the passage, what binding energy accuracy was achieved for the AV18 potential when the three-body problem was diagonalized in a Jacobi basis with Nmax = 60?"
+      ]
+    },
+    {
+      "query_id": "simple-24",
+      "complexity": "simple",
+      "mode": "naive",
+      "retrieval_ms": 185.9231250055018,
+      "rerank_ms": 0.0,
+      "generation_ms": 7260.074500001792,
+      "all_grounded": true,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-24",
+      "complexity": "simple",
+      "mode": "hybrid",
+      "retrieval_ms": 7326.969625006313,
+      "rerank_ms": 11459.427333000349,
+      "generation_ms": 13092.199708997214,
+      "all_grounded": false,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "simple-24",
+      "complexity": "simple",
+      "mode": "agentic",
+      "retrieval_ms": 21856.830665994494,
+      "rerank_ms": 351.83245799998986,
+      "generation_ms": 1252.1290000004228,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the passage, what is a block in the relevant graph-theoretic or algorithmic context?",
+        "According to the passage, what property or condition must a block satisfy to be considered irreducible?"
+      ]
+    },
+    {
+      "query_id": "complex-0",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 10828.287958000146,
+      "rerank_ms": 0.0,
+      "generation_ms": 11609.870749998663,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-0",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 165.07845800515497,
+      "rerank_ms": 10183.068500002264,
+      "generation_ms": 1223.8256670025294,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-0",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 15076.247916003922,
+      "rerank_ms": 218.37566599424463,
+      "generation_ms": 1602.0913340034895,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the paper, under what condition does oscillatory motion of test particles become possible between the hypersurfaces?",
+        "In the limit where the black-hole masses become equal, what does the paper conclude about where the oscillation takes place relative to the turning points?"
+      ]
+    },
+    {
+      "query_id": "complex-1",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 457.4870409996947,
+      "rerank_ms": 0.0,
+      "generation_ms": 6045.799125000485,
+      "all_grounded": true,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-1",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 7569.978832994821,
+      "rerank_ms": 14169.598583997868,
+      "generation_ms": 1835.8514580031624,
+      "all_grounded": true,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-1",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 17869.676666996384,
+      "rerank_ms": 78.06287499988684,
+      "generation_ms": 14389.60699999734,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": [
+        "According to the paper, what physical ingredients are used to construct the model\u2019s two-point correlation function for the density field, and what terms appear in that construction?",
+        "According to the paper, which contribution to the model\u2019s two-point correlation function dominates on small nonlinear scales?"
+      ]
+    },
+    {
+      "query_id": "complex-2",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 502.7722500017262,
+      "rerank_ms": 0.0,
+      "generation_ms": 11559.16129200341,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-2",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 5662.610542000039,
+      "rerank_ms": 12534.138209004595,
+      "generation_ms": 2732.2074589974363,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-2",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 40048.56762500276,
+      "rerank_ms": 371.4939580022474,
+      "generation_ms": 12431.874541995057,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "What is the universal torsor description of the cubic surface used in the paper, and how does it parametrize rational points on the surface?",
+        "What is the explicit birational map from the singular point or singularity of the cubic surface to \\(\\mathbb{P}^2\\), and what is the inverse or associated morphism sequence used in the paper?",
+        "When the universal torsor parametrization is combined with the birational map to \\(\\mathbb{P}^2\\), what is the resulting sequence of maps or morphisms from integral torsor variables to rational points on the cubic surface?",
+        "How do the height conditions translate into inequalities defining regions in the torsor variables, and why does this translation turn the problem into counting lattice points or integral points in those regions?"
+      ]
+    },
+    {
+      "query_id": "complex-3",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 6737.434791000851,
+      "rerank_ms": 0.0,
+      "generation_ms": 21657.16987500491,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-3",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 376.2229580024723,
+      "rerank_ms": 12417.832708997594,
+      "generation_ms": 1631.0687500008498,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-3",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 15365.542082996399,
+      "rerank_ms": 280.57983300095657,
+      "generation_ms": 10521.918833997915,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "In the paper\u2019s dark-matter annihilation (DMA) calculation, which specific MSSM dark-matter candidate is assumed?",
+        "In the later new propagation model, what two factors are identified as causing the two dark-matter rings to contribute less to the intermediate-latitude diffuse gamma-ray emission than in the de Boer model?"
+      ]
+    },
+    {
+      "query_id": "complex-4",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 5354.782667003747,
+      "rerank_ms": 0.0,
+      "generation_ms": 8393.487125002139,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-4",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 284.6914170004311,
+      "rerank_ms": 10513.424124997982,
+      "generation_ms": 7127.318375001778,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-4",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 12367.898625001544,
+      "rerank_ms": 78.69737500004703,
+      "generation_ms": 1444.070332996489,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "In the paper\u2019s friends-of-friends group identification at early times, what linking-parameter-based criterion was used to decide that two initially separate groups had become a single merged group?",
+        "According to the paper, at what time did the merger of the two initially separate groups occur under the friends-of-friends group identification at early times?"
+      ]
+    },
+    {
+      "query_id": "complex-5",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 5246.441875002347,
+      "rerank_ms": 0.0,
+      "generation_ms": 17203.771166998195,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-5",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 168.15625000162981,
+      "rerank_ms": 15503.387417003978,
+      "generation_ms": 11774.302167003043,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-5",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 20048.895624997385,
+      "rerank_ms": 86.85816700017313,
+      "generation_ms": 1657.9869580018567,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "In the cloning scheme discussed in the paper, what specific condition must the input states satisfy for the cloning fidelity to be state-independent in the universal cloning case?",
+        "For the same class of input states, how does the paper describe whether the two output copies are separable or entangled when the states are cloned phase-covariantly?"
+      ]
+    },
+    {
+      "query_id": "complex-6",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 8287.441916996613,
+      "rerank_ms": 0.0,
+      "generation_ms": 1918.012040994654,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-6",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 212.3163750002277,
+      "rerank_ms": 8305.114041999332,
+      "generation_ms": 5339.645209001901,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-6",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 30705.35995899263,
+      "rerank_ms": 384.78104199748486,
+      "generation_ms": 13119.005250002374,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "In the paper\u2019s analysis of iodine nucleation efficiency, what iodine equivalent threshold energy was obtained from the best-fit step-function model?",
+        "According to the experiment\u2019s angular resolution and multiple Coulomb scattering, what Seitz threshold prediction was inferred for the iodine equivalent threshold energy?",
+        "How does the best-fit step-function iodine equivalent threshold energy compare with the Seitz threshold prediction inferred from the experiment\u2019s angular resolution and multiple Coulomb scattering?"
+      ]
+    },
+    {
+      "query_id": "complex-7",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 10149.889833002817,
+      "rerank_ms": 0.0,
+      "generation_ms": 6872.693666999112,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-7",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 385.24362499447307,
+      "rerank_ms": 13109.902500000317,
+      "generation_ms": 9085.454667001613,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-7",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 14670.235665995278,
+      "rerank_ms": 86.18895799736492,
+      "generation_ms": 2394.0520830001333,
+      "all_grounded": true,
+      "n_claims": 4,
+      "sub_questions": [
+        "According to the paper, why do the (a-t) and (g-c) oligomers show a decreased inner-sphere reorganization energy when they are stacked?",
+        "What additional evidence from the geometry-relaxation analysis indicates where the charge accumulates most strongly in the chain for the stacked oligomers?"
+      ]
+    },
+    {
+      "query_id": "complex-8",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 5593.715084003634,
+      "rerank_ms": 0.0,
+      "generation_ms": 2481.047542001761,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-8",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 185.70312499650754,
+      "rerank_ms": 10010.123416999704,
+      "generation_ms": 6492.515291996824,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-9",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 5990.388792000886,
+      "rerank_ms": 0.0,
+      "generation_ms": 4858.326499997929,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-9",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 8768.11325000017,
+      "rerank_ms": 16360.033292003209,
+      "generation_ms": 10524.49316700222,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-9",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 27788.905791996513,
+      "rerank_ms": 360.73262500576675,
+      "generation_ms": 13444.047167002282,
+      "all_grounded": true,
+      "n_claims": 4,
+      "sub_questions": [
+        "According to the paper, how is the buyer\u2019s bid price of an American option denominated in currency xmath98 represented in terms of mixed stopping times and the set of superhedging strategies for a corresponding European option?",
+        "In the seller\u2019s proof, what recursively constructed set is considered, and what general closure or polyhedral property does this set have?",
+        "Why does that closure or polyhedral property imply that the relevant set is closed with recession cone xmath130?"
+      ]
+    },
+    {
+      "query_id": "complex-10",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 7927.180917002261,
+      "rerank_ms": 0.0,
+      "generation_ms": 11441.375707996485,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-10",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 185.53262500063283,
+      "rerank_ms": 11568.774457999098,
+      "generation_ms": 1506.8841250031255,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-10",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 37742.97895900236,
+      "rerank_ms": 400.6525419972604,
+      "generation_ms": 15793.227000001934,
+      "all_grounded": true,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the paper, when the narrow neutral iron K\u03b1 line is resolved, what typical full width at half maximum (FWHM) velocity is measured for that line?",
+        "In the context of the X-ray Baldwin effect discussed in the paper, what typical broad-line region (BLR) velocity is mentioned for comparison?",
+        "How does the typical FWHM velocity of the resolved narrow neutral iron K\u03b1 line compare numerically with the typical BLR velocities discussed in the paper?"
+      ]
+    },
+    {
+      "query_id": "complex-11",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 461.67304099799367,
+      "rerank_ms": 0.0,
+      "generation_ms": 5559.53820799914,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-11",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 9642.039709004166,
+      "rerank_ms": 14327.034124995407,
+      "generation_ms": 22772.031374996004,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-11",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 34171.63354200602,
+      "rerank_ms": 310.86366700037615,
+      "generation_ms": 2253.5994999998366,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": [
+        "In the paper\u2019s discussion of point scatterers, what is the strong-coupling quantization condition for a point scatterer on a 2D torus, and how does that condition determine the perturbed eigenvalues?",
+        "What does the intermediate-statistics result say about the location of perturbed eigenvalues relative to neighboring Laplacian eigenvalues on a 2D torus, and what does it mean for the perturbed eigenvalues to lie on average in the middle of neighboring Laplacian eigenvalues?",
+        "How are the strong-coupling quantization condition and the intermediate-statistics \u201cmiddle of neighboring Laplacian eigenvalues\u201d result connected or compared in the paper\u2019s discussion of point scatterers?"
+      ]
+    },
+    {
+      "query_id": "complex-12",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 223.33133399661165,
+      "rerank_ms": 0.0,
+      "generation_ms": 7083.663165998587,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-12",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 6715.444249995926,
+      "rerank_ms": 14940.454374998808,
+      "generation_ms": 7443.705916004546,
+      "all_grounded": true,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-12",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 14947.84150000487,
+      "rerank_ms": 66.34879099874524,
+      "generation_ms": 2163.464249999379,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": [
+        "According to the paper, what functionality does the dif package provide for sky-coordinate database tables?",
+        "How does the paper describe the role of dif_sphedist when querying rectangular sky regions or circular sky regions in sky-coordinate database tables?"
+      ]
+    },
+    {
+      "query_id": "complex-13",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 238.5454999966896,
+      "rerank_ms": 0.0,
+      "generation_ms": 10417.603709000105,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-13",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 4350.126541998179,
+      "rerank_ms": 11287.45108399744,
+      "generation_ms": 1686.8016660009744,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-13",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 16344.212709002022,
+      "rerank_ms": 88.19591700012097,
+      "generation_ms": 1891.0189169982914,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "According to the paper, in the limiting case where the KWON et al. result is recovered, what two specific kinds of oscillatory periodicities do the Andreev bound state energy and the Josephson current exhibit?",
+        "According to the paper, under what condition does the text suggest that a possible \u03c0-periodic component of the Josephson current could arise?"
+      ]
+    },
+    {
+      "query_id": "complex-14",
+      "complexity": "complex",
+      "mode": "naive",
+      "retrieval_ms": 426.9737909999094,
+      "rerank_ms": 0.0,
+      "generation_ms": 9451.176417001989,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-14",
+      "complexity": "complex",
+      "mode": "hybrid",
+      "retrieval_ms": 6080.477124996833,
+      "rerank_ms": 12202.762749999238,
+      "generation_ms": 2094.8609589977423,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "complex-14",
+      "complexity": "complex",
+      "mode": "agentic",
+      "retrieval_ms": 32607.243375001417,
+      "rerank_ms": 302.51783299900126,
+      "generation_ms": 6359.260541998083,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "In the paper\u2019s main theorem about amenable groups, what condition is imposed on the sequence of finite-index subgroups?",
+        "According to the later passage, what is the proof strategy for completing the induction, and how are intersecting spheres modified in that argument?"
+      ]
+    },
+    {
+      "query_id": "multihop-0",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 540.4916249972302,
+      "rerank_ms": 0.0,
+      "generation_ms": 2078.9231669987203,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-0",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 203.77441600430757,
+      "rerank_ms": 11552.610250000726,
+      "generation_ms": 7977.519249994657,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-0",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 26991.52279199916,
+      "rerank_ms": 174.439334005001,
+      "generation_ms": 12079.014165996341,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": [
+        "In Passage B, for hexagonal systems, what is the stated relationship between a graph\u2019s minimum forcing number and its anti-forcing number, and which quantity is described as changing linearly versus remaining relatively insensitive?",
+        "In Passage A, how does pulse fraction relate to the inferred total X-ray flux or neutron star mass sensitivity, and which quantity is described as changing linearly versus remaining relatively insensitive?",
+        "After comparing Passage B and Passage A, what are the corresponding pairs of quantities in each passage that are said to vary linearly versus those that remain relatively insensitive?"
+      ]
+    },
+    {
+      "query_id": "multihop-1",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 5296.3505829975475,
+      "rerank_ms": 0.0,
+      "generation_ms": 4972.242499999993,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-1",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 185.84054199891398,
+      "rerank_ms": 12063.90704200021,
+      "generation_ms": 2351.188041000569,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-1",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 42668.60254299536,
+      "rerank_ms": 99.23629100376274,
+      "generation_ms": 18331.65108400135,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": [
+        "In the paper on the generalized second law in Friedmann universes with a positive cosmological constant, how is the shrinking comoving event-horizon volume related to the loss of radiation or matter entropy, and what role does the dominant energy condition play in that thermodynamic interpretation?",
+        "In the stellar lightcurve samples, how are periodic and non-periodic objects separated, and which features\u2014such as variability amplitude, noise level, and the presence of transits or eclipses\u2014are used to distinguish them?",
+        "What are the key conceptual differences between the thermodynamic interpretation of entropy loss in a cosmological event-horizon setting and the observational variability-pattern interpretation used for classifying stellar lightcurves?"
+      ]
+    },
+    {
+      "query_id": "multihop-2",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 558.8838749972638,
+      "rerank_ms": 0.0,
+      "generation_ms": 1744.3716660054633,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-2",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 214.89562500210013,
+      "rerank_ms": 14770.427791998372,
+      "generation_ms": 7546.314541999891,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-2",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 48560.44804299745,
+      "rerank_ms": 497.1379159978824,
+      "generation_ms": 1818.2490420003887,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "In Passage A, how are pion electroproduction cross sections factorized in terms of virtual-photon flux and transverse/longitudinal response components, and why do the interference terms vanish in parallel kinematics? After this separation, what specific physical quantity is obtained from the cross-section decomposition?",
+        "In Passage B, how are admissible lattice-path sequences related to standard Young tableaux and to multiplicities in an affine Kac\u2013Moody algebra via the number of pattern-avoiding permutations? After this combinatorial decomposition, what specific quantity is obtained from the counting result?",
+        "How do the separation strategies in Passage A and Passage B differ in purpose: one using kinematic factorization to isolate physical response functions, and the other using combinatorial decomposition to count admissible objects and derive algebraic multiplicities?"
+      ]
+    },
+    {
+      "query_id": "multihop-3",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 495.4070829990087,
+      "rerank_ms": 0.0,
+      "generation_ms": 18486.533832998248,
+      "all_grounded": false,
+      "n_claims": 8,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-3",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 212.27966699370882,
+      "rerank_ms": 16444.114583995542,
+      "generation_ms": 3340.8897499975865,
+      "all_grounded": false,
+      "n_claims": 6,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-3",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 47310.27558300411,
+      "rerank_ms": 488.84958300186554,
+      "generation_ms": 1744.8102499984088,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": [
+        "In Passage A, what kind of physical quantity are the authors estimating from radio maps using an assumed spectral index of -0.71, and is this quantity an astronomical emission measurement or a quantum-information measure?",
+        "In Passage B, what kind of quantity is the decoherence power of a quantum channel, and how is it defined in terms of an average difference in coherence over pure states?",
+        "What common role does a pre-existing distribution, reference model, or assumed baseline play in Passage A and Passage B when defining or estimating the quantity of interest?"
+      ]
+    },
+    {
+      "query_id": "multihop-4",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 471.186624999973,
+      "rerank_ms": 0.0,
+      "generation_ms": 7852.810083000804,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-4",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 10599.976834004337,
+      "rerank_ms": 15043.699499998183,
+      "generation_ms": 11972.16479099734,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-4",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 46022.77350000804,
+      "rerank_ms": 350.56545899715275,
+      "generation_ms": 1842.2533340053633,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": [
+        "What does Passage A say about why researchers compare different X-ray absorption or emission studies of active galactic nuclei, and what scientific goal does that comparison serve?",
+        "What does Passage B mean by orthorhombic/bco symmetry restoration and the martensitic transformation path, and how do these ideas relate to structural-energy analysis in materials?",
+        "What common physical principle links the way Passage B analyzes changes in structure and energy to the way Passage A interprets differences among X-ray absorption or emission studies of active galactic nuclei?"
+      ]
+    },
+    {
+      "query_id": "multihop-5",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 293.0935420008609,
+      "rerank_ms": 0.0,
+      "generation_ms": 9826.822208000522,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-5",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 10176.42799999885,
+      "rerank_ms": 17624.084208000568,
+      "generation_ms": 10488.541249993432,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-5",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 69799.06770799425,
+      "rerank_ms": 375.6139170000097,
+      "generation_ms": 2241.7576660009217,
+      "all_grounded": true,
+      "n_claims": 4,
+      "sub_questions": [
+        "In the paper about a physical singularity being rendered unstable by adding a test field, what transformation or analysis is performed on the system, and what purpose does that analysis serve?",
+        "In the paper about converting a logic program into a canonical single-clause form, what transformation is applied to the logic program, and what purpose does that transformation serve?",
+        "How do the goals and conclusions of the two papers differ in terms of whether they analyze physical stability or normalize a logic program into a canonical form?"
+      ]
+    },
+    {
+      "query_id": "multihop-6",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 1167.386749999423,
+      "rerank_ms": 0.0,
+      "generation_ms": 18913.982458005194,
+      "all_grounded": false,
+      "n_claims": 5,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-6",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 14891.281457996229,
+      "rerank_ms": 25394.840834000206,
+      "generation_ms": 11641.573916997004,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-6",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 39279.257458001666,
+      "rerank_ms": 131.57579199469183,
+      "generation_ms": 5784.663000005821,
+      "all_grounded": false,
+      "n_claims": 6,
+      "sub_questions": [
+        "What are the key finite-size and temperature-dependent signatures reported in Passage A for identifying spin ordering, especially the behavior of longitudinal and transverse spin Binder ratios and their crossings with system size?",
+        "What is the symmetry-based construction in Passage B for obtaining a conformally invariant Maxwell field in curved four-dimensional space from a six-dimensional one-form, and what property of invariance does it establish?",
+        "Conceptually, how does using finite-size/temperature signatures to diagnose ordering in Passage A differ from using a symmetry/conformal construction in Passage B, and how does invariance support the main conclusion in each paper?"
+      ]
+    },
+    {
+      "query_id": "multihop-7",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 329.2976250013453,
+      "rerank_ms": 0.0,
+      "generation_ms": 1595.3335000012885,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-7",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 8184.5163329999195,
+      "rerank_ms": 13002.270249999128,
+      "generation_ms": 16132.184750000306,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-7",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 26330.018417000247,
+      "rerank_ms": 189.04858399764635,
+      "generation_ms": 14847.625333997712,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": [
+        "In the nanowire system described in Passage A, what mechanism(s) determine stability, and is stability governed by a competition between surface tension and electron-shell effects?",
+        "In the graphene-in-magnetic-field system described in Passage B, what mechanism determines stability, and does the system\u2019s vacuum polarization preserve parity and gauge invariance while lacking a linear correction in the magnetic field?",
+        "How do the stability mechanisms in Passage A and Passage B differ from each other in their physical origin and in whether magnetic-field effects enter through a linear term or through a parity-preserving, gauge-invariant vacuum polarization?"
+      ]
+    },
+    {
+      "query_id": "multihop-8",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 12429.924875003053,
+      "rerank_ms": 0.0,
+      "generation_ms": 7987.54412499693,
+      "all_grounded": false,
+      "n_claims": 3,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-8",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 207.61570800095797,
+      "rerank_ms": 14822.229292003612,
+      "generation_ms": 8215.367500000866,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-8",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 25706.13575000607,
+      "rerank_ms": 278.0157919987687,
+      "generation_ms": 16823.56229099969,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": [
+        "In Passage A, what physical object or behavior is being characterized by the long-time asymptotic analysis of an open quantum system, including environmental dissipation and time-periodic modulation leading to Floquet eigenstates?",
+        "In Passage B, what mathematical object or behavior is being characterized by the analysis of convergence and asymptotic behavior of a series solution in a black-hole perturbation calculation, including small- and large-frequency asymptotics?",
+        "What common importance do asymptotic methods have in both Passage A and Passage B, even though one study focuses on a quantum-system state and the other focuses on a perturbation series solution?"
+      ]
+    },
+    {
+      "query_id": "multihop-9",
+      "complexity": "multi_hop",
+      "mode": "naive",
+      "retrieval_ms": 8008.103833002679,
+      "rerank_ms": 0.0,
+      "generation_ms": 11468.341624997265,
+      "all_grounded": false,
+      "n_claims": 2,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-9",
+      "complexity": "multi_hop",
+      "mode": "hybrid",
+      "retrieval_ms": 182.01479200070025,
+      "rerank_ms": 14938.001333997818,
+      "generation_ms": 1204.7170410005492,
+      "all_grounded": false,
+      "n_claims": 1,
+      "sub_questions": []
+    },
+    {
+      "query_id": "multihop-9",
+      "complexity": "multi_hop",
+      "mode": "agentic",
+      "retrieval_ms": 36373.67824899411,
+      "rerank_ms": 332.6814169995487,
+      "generation_ms": 2888.715499997488,
+      "all_grounded": false,
+      "n_claims": 4,
+      "sub_questions": [
+        "In Passage B, what is the critical ratio that separates conventional from unconventional superconducting-gap behavior, and what qualitative change in the superconducting gap occurs on either side of that threshold?",
+        "In Passage A, what parameter regimes select different fifth-order nonlinear wave equations, and which specific equations or solution types are chosen in each regime?",
+        "Conceptually, how do the threshold in Passage B and the parameter boundaries in Passage A function as decision points that determine the qualitative form of the resulting physical or mathematical solution?"
+      ]
+    }
+  ]
+}

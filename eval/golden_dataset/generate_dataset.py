@@ -142,7 +142,8 @@ async def _sample_cross_paper_pairs(conn, n: int) -> list[tuple[dict, dict]]:
     pairs = []
     for _ in range(n):
         paper_rows = await conn.fetch(
-            "SELECT DISTINCT paper_id FROM chunks ORDER BY random() LIMIT 2"
+            "SELECT paper_id FROM (SELECT DISTINCT paper_id FROM chunks) p "
+            "ORDER BY random() LIMIT 2"
         )
         if len(paper_rows) < 2:
             break

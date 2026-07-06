@@ -24,10 +24,26 @@ uv run uvicorn anchorag.api.app:app --reload
 curl localhost:8000/health    # {"status":"ok","version":"0.1.0"}
 ```
 
+## Frontend (Phase 9)
+
+```bash
+cd frontend
+npm install
+cp .env.local.example .env.local   # points at localhost:8000 by default
+npm run dev                        # http://localhost:3000
+```
+
+Query box with a mode override (auto/naive/hybrid/agentic), inline citation
+chips that expand to the source chunk, a grounding banner, and a per-query
+latency readout. Requires the backend running (previous section).
+
 ## Development
 
 ```bash
-uv run pytest                 # tests
-uv run ruff check .           # lint
-uv run ruff format .          # format
+uv run pytest                 # backend tests
+uv run ruff check .           # backend lint
+uv run ruff format .          # backend format
+
+cd frontend && npm run lint   # frontend lint
+cd frontend && npx tsc --noEmit  # frontend type-check
 ```

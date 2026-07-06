@@ -53,11 +53,15 @@ class KimiLLM:
     ) -> None:
         from openai import AsyncOpenAI
 
-        # Explicit timeout: a hung request should surface as a catchable
-        # error (retryable in batch scripts, fail-loud in the live API),
-        # not block forever — observed a single call hang indefinitely
-        # with the SDK's default in practice.
-        self._client = AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=timeout)
+        # Explicit timeout + max_retries=0: a hung request should surface
+        # as a catchable error quickly (retryable in batch scripts,
+        # fail-loud in the live API), not block for minutes — observed a
+        # single call hang well past any configured timeout in practice,
+        # which max_retries>0 (the SDK's own default) can compound by
+        # retrying internally before ever raising to our code.
+        self._client = AsyncOpenAI(
+            api_key=api_key, base_url=base_url, timeout=timeout, max_retries=0
+        )
         self._model = model
 
     async def generate(self, prompt: str) -> str:

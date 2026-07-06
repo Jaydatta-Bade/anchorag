@@ -68,7 +68,7 @@ async def run_one(mode: str, rag, conn, question: str, k: int) -> tuple[list, li
     )
 
 
-DEFAULT_CONCURRENCY = 2
+DEFAULT_CONCURRENCY = 1
 
 
 async def run_benchmarks(

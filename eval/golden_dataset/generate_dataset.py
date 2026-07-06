@@ -159,7 +159,7 @@ async def _sample_cross_paper_pairs(conn, n: int) -> list[tuple[dict, dict]]:
     return pairs
 
 
-DEFAULT_CONCURRENCY = 2
+DEFAULT_CONCURRENCY = 1
 
 
 async def _ask_bounded(llm: LLM, prompt: str, semaphore: asyncio.Semaphore) -> str | None:

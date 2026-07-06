@@ -83,7 +83,12 @@ def create_app() -> FastAPI:
     async def query(request: QueryRequest) -> QueryResponse:
         settings = get_settings()
         try:
-            llm = build_llm(settings.gemini_api_key, settings.generation_model)
+            llm = build_llm(
+                settings.gemini_api_key,
+                settings.generation_model,
+                settings.moonshot_api_key,
+                settings.moonshot_model,
+            )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 

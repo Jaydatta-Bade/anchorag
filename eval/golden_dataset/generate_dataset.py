@@ -31,6 +31,7 @@ from anchorag.config import get_settings
 from anchorag.ingestion import db
 from anchorag.llm import build_llm
 from anchorag.llm.client import LLM
+from eval.llm_retry import RetryingLLM
 
 log = logging.getLogger(__name__)
 
@@ -225,7 +226,14 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = get_settings()
-    llm = build_llm(settings.gemini_api_key, settings.generation_model)
+    llm = RetryingLLM(
+        build_llm(
+            settings.gemini_api_key,
+            settings.generation_model,
+            settings.moonshot_api_key,
+            settings.moonshot_model,
+        )
+    )
 
     queries = asyncio.run(
         generate(args.n_simple, args.n_complex, args.n_multi_hop, settings.database_url, llm)

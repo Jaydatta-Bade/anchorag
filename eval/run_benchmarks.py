@@ -32,6 +32,7 @@ from anchorag.llm import build_llm
 from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
 from anchorag.retrieval.reranker import BgeReranker
+from eval.llm_retry import RetryingLLM
 from eval.metrics import QueryResult, aggregate
 
 log = logging.getLogger(__name__)
@@ -70,7 +71,14 @@ async def run_benchmarks(
         raise RuntimeError(f"Golden dataset has only {len(queries)} queries, expected >= 50")
 
     settings = get_settings()
-    llm = build_llm(settings.gemini_api_key, settings.generation_model)
+    llm = RetryingLLM(
+        build_llm(
+            settings.gemini_api_key,
+            settings.generation_model,
+            settings.moonshot_api_key,
+            settings.moonshot_model,
+        )
+    )
     embedder = BgeM3Embedder()
     reranker = BgeReranker()
 

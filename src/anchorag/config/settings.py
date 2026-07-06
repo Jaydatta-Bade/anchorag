@@ -16,9 +16,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # LLM generation (query-time only). Gemini free tier for iteration;
-    # switch provider/model for the final benchmark run (see llm/client.py).
+    # Moonshot's Kimi models for the final benchmark run (see llm/client.py)
+    # — Gemini's free tier daily quota proved too low for a 150+ call eval run.
     gemini_api_key: str | None = None
     generation_model: str = "gemini-2.5-flash"
+    moonshot_api_key: str | None = None
+    moonshot_model: str = "kimi-k2.6"
 
 
 @lru_cache

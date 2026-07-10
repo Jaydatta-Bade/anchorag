@@ -8,6 +8,7 @@ expose a bare `.retrieve()` that the API layer follows with one shared
 `generate_grounded()` call, instead of generating twice.
 """
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -137,7 +138,8 @@ class AgenticRag:
             }
 
         embeddings = await db.get_chunk_embeddings(state["conn"], [c.chunk_id for c in deduped])
-        query_embedding = self._embedder.embed_texts([state["query"]])[0]
+        # to_thread: compute-bound encode off the event loop (see naive.py).
+        query_embedding = (await asyncio.to_thread(self._embedder.embed_texts, [state["query"]]))[0]
         selected = mmr_select(query_embedding, deduped, embeddings, k=state["k"])
         elapsed = (time.perf_counter() - t0) * 1000
         return {

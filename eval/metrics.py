@@ -104,15 +104,35 @@ def _mean(values: list[float]) -> float | None:
     return sum(values) / len(values) if values else None
 
 
-def aggregate(results: list[QueryResult]) -> dict[str, dict[str, float | None]]:
+def percentile(values: list[float], p: float) -> float | None:
+    """Linear-interpolation percentile (same convention as numpy's default).
+
+    p in [0, 100]. None for an empty list rather than raising — an eval run
+    where one mode produced no samples should still aggregate the others.
+    """
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = (p / 100) * (len(ordered) - 1)
+    lower = int(rank)
+    upper = min(lower + 1, len(ordered) - 1)
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * (rank - lower)
+
+
+def latency_percentiles(samples_ms: list[float]) -> dict[str, float | None]:
+    return {f"p{p}": percentile(samples_ms, p) for p in (50, 95, 99)}
+
+
+def aggregate(results: list[QueryResult]) -> dict[str, dict]:
     """Per-mode averages, skipping None (undefined) scores per metric."""
     by_mode: dict[str, list[QueryResult]] = {}
     for r in results:
         by_mode.setdefault(r.mode, []).append(r)
 
-    summary: dict[str, dict[str, float | None]] = {}
+    summary: dict[str, dict] = {}
     for mode, mode_results in by_mode.items():
         scores = [score(r) for r in mode_results]
+        totals = [r.retrieval_ms + r.rerank_ms + r.generation_ms for r in mode_results]
         summary[mode] = {
             "n_queries": len(mode_results),
             "context_precision": _mean([s["context_precision"] for s in scores]),
@@ -126,5 +146,14 @@ def aggregate(results: list[QueryResult]) -> dict[str, dict[str, float | None]]:
             "avg_retrieval_ms": _mean([r.retrieval_ms for r in mode_results]),
             "avg_rerank_ms": _mean([r.rerank_ms for r in mode_results]),
             "avg_generation_ms": _mean([r.generation_ms for r in mode_results]),
+            # p50/p95/p99 per stage and end-to-end — production latency is
+            # discussed in percentiles, not averages (a mean hides the slow
+            # tail that users actually feel).
+            "latency_ms": {
+                "retrieval": latency_percentiles([r.retrieval_ms for r in mode_results]),
+                "rerank": latency_percentiles([r.rerank_ms for r in mode_results]),
+                "generation": latency_percentiles([r.generation_ms for r in mode_results]),
+                "total": latency_percentiles(totals),
+            },
         }
     return summary

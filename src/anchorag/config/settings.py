@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     # .env uses OPENAI_MODEL_NAME (matching the OpenAI SDK's own conventions).
     openai_model: str = Field(default="gpt-5.4-mini", validation_alias="OPENAI_MODEL_NAME")
 
+    # Load embedding + reranker models in a background task at API startup,
+    # so the first real query doesn't pay the ~10s model load. Tests disable
+    # this to avoid pulling 2GB models into the suite.
+    warm_models_on_startup: bool = True
+    # /query response cache (per-process, TTL+LRU). 0 disables.
+    response_cache_size: int = 256
+    response_cache_ttl_s: float = 900.0
+
 
 @lru_cache
 def get_settings() -> Settings:

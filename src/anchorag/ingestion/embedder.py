@@ -11,6 +11,8 @@ without loading the 2GB model.
 """
 
 import logging
+import threading
+from collections import OrderedDict
 from typing import Protocol
 
 log = logging.getLogger(__name__)
@@ -53,3 +55,35 @@ class BgeM3Embedder:
             show_progress_bar=False,
         )
         return [v.tolist() for v in vectors]
+
+
+class CachingEmbedder:
+    """LRU cache over any Embedder, keyed by exact text.
+
+    Query-time win only: repeated questions skip the encode entirely.
+    Ingestion should NOT go through this — document texts are unique, so
+    caching them just burns memory. Thread-safe because retrieval paths
+    call embed_texts via asyncio.to_thread, so concurrent requests hit
+    this from different worker threads.
+    """
+
+    def __init__(self, inner: Embedder, maxsize: int = 2048) -> None:
+        self._inner = inner
+        self._maxsize = maxsize
+        self._cache: OrderedDict[str, list[float]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        with self._lock:
+            found = {t: self._cache[t] for t in texts if t in self._cache}
+            for t in found:
+                self._cache.move_to_end(t)
+        misses = [t for t in dict.fromkeys(texts) if t not in found]
+        if misses:
+            for text, vector in zip(misses, self._inner.embed_texts(misses), strict=True):
+                found[text] = vector
+            with self._lock:
+                self._cache.update((t, found[t]) for t in misses)
+                while len(self._cache) > self._maxsize:
+                    self._cache.popitem(last=False)
+        return [found[t] for t in texts]

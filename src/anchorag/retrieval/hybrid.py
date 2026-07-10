@@ -5,6 +5,7 @@ Pipeline: bge-m3 dense top-N ∪ Postgres FTS top-N → Reciprocal Rank Fusion
 → cross-encoder scores the fused candidates → top-k to the LLM.
 """
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, replace
@@ -88,7 +89,9 @@ class HybridRag:
     ) -> tuple[list[RetrievedChunk], float, float]:
         """Fused + reranked top-k. Returns (chunks, retrieval_ms, rerank_ms)."""
         t0 = time.perf_counter()
-        query_embedding = self._embedder.embed_texts([question])[0]
+        # to_thread: keep compute-bound encode/rerank off the event loop —
+        # see the note in naive.py's retrieve().
+        query_embedding = (await asyncio.to_thread(self._embedder.embed_texts, [question]))[0]
         dense = await retrieve_dense(conn, query_embedding, k=self._candidates)
         sparse = await retrieve_sparse(conn, question, k=self._candidates)
         fused = rrf_fuse([dense, sparse])[: self._candidates]
@@ -99,7 +102,9 @@ class HybridRag:
             return [], retrieval_ms, 0.0
 
         t1 = time.perf_counter()
-        rerank_scores = self._reranker.score(question, [c.text for c in fused])
+        rerank_scores = await asyncio.to_thread(
+            self._reranker.score, question, [c.text for c in fused]
+        )
         reranked = sorted(
             (replace(c, score=s) for c, s in zip(fused, rerank_scores, strict=True)),
             key=lambda c: c.score,

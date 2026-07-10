@@ -5,6 +5,7 @@ from eval.metrics import (
     context_precision,
     context_recall,
     faithfulness,
+    percentile,
     score,
 )
 
@@ -139,6 +140,41 @@ class TestAggregate:
 
         summary = aggregate([make("naive"), make("hybrid"), make("agentic")])
         assert set(summary) == {"naive", "hybrid", "agentic"}
+
+
+class TestPercentile:
+    def test_interpolates_between_samples(self) -> None:
+        # p50 of [10, 20, 30, 40] sits halfway between 20 and 30.
+        assert percentile([40.0, 10.0, 30.0, 20.0], 50) == 25.0
+
+    def test_extremes_and_single_sample(self) -> None:
+        assert percentile([5.0], 99) == 5.0
+        assert percentile([1.0, 2.0, 3.0], 0) == 1.0
+        assert percentile([1.0, 2.0, 3.0], 100) == 3.0
+
+    def test_empty_returns_none_not_crash(self) -> None:
+        assert percentile([], 95) is None
+
+    def test_aggregate_includes_latency_percentiles(self) -> None:
+        results = [
+            QueryResult(
+                query_id=f"q{i}",
+                complexity="simple",
+                mode="naive",
+                source_paper_ids=[1],
+                retrieved_paper_ids=[1],
+                chunk_id_to_paper_id={},
+                report=GroundingReport(claims=[]),
+                retrieval_ms=float(i),
+                rerank_ms=0.0,
+                generation_ms=float(i * 10),
+            )
+            for i in range(1, 101)  # retrieval 1..100 ms
+        ]
+        latency = aggregate(results)["naive"]["latency_ms"]
+        assert latency["retrieval"]["p50"] == 50.5
+        assert latency["retrieval"]["p99"] == 99.01
+        assert latency["total"]["p50"] == 50.5 * 11  # retrieval + generation
 
 
 def test_score_returns_all_four_metrics() -> None:

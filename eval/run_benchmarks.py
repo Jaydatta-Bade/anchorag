@@ -231,6 +231,15 @@ def main() -> None:
             f"avg_generation_ms={_fmt(s['avg_generation_ms'], 0)}"
         )
 
+    print("\n=== Latency percentiles, ms (per mode) ===")
+    for mode in ("naive", "hybrid", "agentic"):
+        if mode not in summary:
+            continue
+        for stage in ("retrieval", "rerank", "generation", "total"):
+            p = summary[mode]["latency_ms"][stage]
+            p50, p95, p99 = (_fmt(p[key], 0) for key in ("p50", "p95", "p99"))
+            print(f"{mode:8} {stage:10} p50={p50:>7}  p95={p95:>7}  p99={p99:>7}")
+
 
 def _fmt(value: float | None, ndigits: int = 3) -> str:
     return "n/a" if value is None else f"{value:.{ndigits}f}"

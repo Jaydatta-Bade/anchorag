@@ -4,6 +4,7 @@ This is the baseline every other mode is measured against (Phase 2 —
 deliberately no citations yet; the grounding layer arrives in Phase 4).
 """
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -79,7 +80,10 @@ class NaiveRag:
     ) -> tuple[list[RetrievedChunk], float]:
         """Dense top-k. Returns (chunks, retrieval_ms)."""
         t0 = time.perf_counter()
-        query_embedding = self._embedder.embed_texts([question])[0]
+        # to_thread: encoding is compute-bound (MPS/CPU) — run it off the
+        # event loop so one query's embedding doesn't stall every other
+        # request the server is handling.
+        query_embedding = (await asyncio.to_thread(self._embedder.embed_texts, [question]))[0]
         chunks = await retrieve_dense(conn, query_embedding, k)
         return chunks, (time.perf_counter() - t0) * 1000
 

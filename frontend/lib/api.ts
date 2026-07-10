@@ -37,6 +37,7 @@ export interface QueryResponse {
   retrieval_ms: number;
   rerank_ms: number;
   generation_ms: number;
+  cached: boolean;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";

@@ -5,11 +5,11 @@ import type { ChunkResult, ClaimResult } from "@/lib/api";
 import { parseAnswer } from "@/lib/citations";
 
 const VERDICT_STYLES: Record<ClaimResult["verdict"], string> = {
-  grounded: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  synthesized: "border-amber-300 bg-amber-50 text-amber-800",
-  unsupported: "border-red-300 bg-red-50 text-red-800",
-  uncited: "border-red-300 bg-red-50 text-red-800",
-  unknown_chunk: "border-red-300 bg-red-50 text-red-800",
+  grounded: "border-grounded-dim text-grounded",
+  synthesized: "border-flagged/40 text-flagged",
+  unsupported: "border-unsupported/40 text-unsupported",
+  uncited: "border-unsupported/40 text-unsupported",
+  unknown_chunk: "border-unsupported/40 text-unsupported",
 };
 
 function CitationChip({ chunkIds, chunks }: { chunkIds: number[]; chunks: ChunkResult[] }) {
@@ -22,24 +22,35 @@ function CitationChip({ chunkIds, chunks }: { chunkIds: number[]; chunks: ChunkR
     <span className="relative inline-block">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="mx-0.5 rounded bg-zinc-200 px-1.5 py-0.5 align-super text-[0.65rem] font-semibold text-zinc-700 hover:bg-zinc-300 dark:bg-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-600"
+        className={`mx-0.5 rounded-sm border px-1 py-px align-super font-mono text-[0.6rem] tracking-wide transition-colors ${
+          open
+            ? "border-amber bg-amber/10 text-amber"
+            : "border-line-strong text-muted hover:border-amber-dim hover:text-amber"
+        }`}
         aria-expanded={open}
       >
         {chunkIds.map((id) => `#${id}`).join(",")}
       </button>
       {open && (
-        <span className="absolute left-0 top-full z-10 mt-1 block w-80 rounded-lg border border-zinc-200 bg-white p-3 text-sm normal-case shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <span className="absolute left-1/2 top-full z-10 mt-1.5 block w-96 max-w-[80vw] -translate-x-1/2 rounded-md border border-line-strong bg-surface-2 p-3 shadow-2xl shadow-black/60">
           {cited.length === 0 && (
-            <span className="text-red-600">Chunk not found in retrieved context.</span>
+            <span className="font-mono text-xs text-unsupported">
+              Chunk not found in retrieved context.
+            </span>
           )}
           {cited.map((chunk) => (
-            <div key={chunk.chunk_id} className="mb-2 last:mb-0">
-              <div className="mb-1 text-xs font-medium text-zinc-500">
-                chunk #{chunk.chunk_id} · paper #{chunk.paper_id} · score{" "}
-                {chunk.score.toFixed(3)}
-              </div>
-              <p className="text-zinc-700 dark:text-zinc-300">{chunk.text}</p>
-            </div>
+            <span key={chunk.chunk_id} className="mb-3 block last:mb-0">
+              <span className="mb-1.5 block font-mono text-[0.65rem] tracking-wider text-amber">
+                CHUNK #{chunk.chunk_id}
+                <span className="text-faint">
+                  {" "}
+                  · paper {chunk.paper_id} · score {chunk.score.toFixed(3)}
+                </span>
+              </span>
+              <span className="block max-h-48 overflow-y-auto pr-1 text-sm leading-relaxed text-paper/80">
+                {chunk.text}
+              </span>
+            </span>
           ))}
         </span>
       )}
@@ -61,9 +72,9 @@ export function AnswerView({
 
   return (
     <div className="space-y-4">
-      {/* div, not p: the citation popover below renders block-level
-          content (div/p), which HTML forbids nesting inside a <p>. */}
-      <div className="leading-relaxed text-zinc-800 dark:text-zinc-200">
+      {/* div, not p: the citation popover renders block-level content,
+          which HTML forbids nesting inside a <p>. */}
+      <div className="text-[1.05rem] leading-[1.75] text-paper">
         {segments.map((segment, i) =>
           segment.type === "text" ? (
             <span key={i}>{segment.text}</span>
@@ -74,32 +85,35 @@ export function AnswerView({
       </div>
 
       <div
-        className={`rounded-lg border px-3 py-2 text-sm ${
-          grounding.all_grounded
-            ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-            : "border-amber-300 bg-amber-50 text-amber-800"
+        className={`flex items-baseline gap-2 border-l-2 py-0.5 pl-3 font-mono text-xs ${
+          grounding.all_grounded ? "border-grounded text-grounded" : "border-flagged text-flagged"
         }`}
       >
-        {grounding.all_grounded
-          ? "✓ Every claim in this answer is grounded in a cited source chunk."
-          : `⚠ ${flagged.length} of ${grounding.claims.length} claim(s) could not be fully verified against the cited sources.`}
+        <span className="tracking-widest">
+          {grounding.all_grounded ? "✓ VERIFIED" : "⚠ PARTIAL"}
+        </span>
+        <span className="text-muted">
+          {grounding.all_grounded
+            ? `every claim anchored to a cited source chunk (${grounding.claims.length} checked)`
+            : `${flagged.length} of ${grounding.claims.length} claims could not be verified against the cited sources`}
+        </span>
       </div>
 
       {flagged.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer font-medium text-zinc-600 dark:text-zinc-400">
-            Show flagged claims
+          <summary className="cursor-pointer font-mono text-xs tracking-wider text-muted hover:text-paper">
+            SHOW FLAGGED CLAIMS
           </summary>
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2 space-y-1.5">
             {flagged.map((claim, i) => (
               <li
                 key={i}
-                className={`rounded border px-2 py-1.5 ${VERDICT_STYLES[claim.verdict]}`}
+                className={`rounded-sm border-l-2 bg-surface-2 py-1.5 pl-3 pr-2 ${VERDICT_STYLES[claim.verdict]}`}
               >
-                <span className="mr-2 rounded bg-white/60 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide dark:bg-black/20">
+                <span className="mr-2 font-mono text-[0.6rem] uppercase tracking-widest">
                   {claim.verdict.replace("_", " ")}
                 </span>
-                {claim.text}
+                <span className="text-paper/70">{claim.text}</span>
               </li>
             ))}
           </ul>

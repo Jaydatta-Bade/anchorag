@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from anchorag.api.app import create_app
 from anchorag.config import Settings
+from anchorag.config.settings import get_settings
 from anchorag.ingestion import db
 
 
@@ -23,8 +24,15 @@ def client():
     except OSError:
         pytest.skip("Postgres not reachable — run `docker compose up -d`")
 
-    with TestClient(create_app()) as test_client:
-        yield test_client
+    # Warm-up would pull the real 2GB models into the test suite.
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("WARM_MODELS_ON_STARTUP", "false")
+        get_settings.cache_clear()
+        try:
+            with TestClient(create_app()) as test_client:
+                yield test_client
+        finally:
+            get_settings.cache_clear()
 
 
 def test_query_without_llm_key_fails_loud(client: TestClient, monkeypatch) -> None:
@@ -62,3 +70,69 @@ def test_llm_provider_failure_returns_clean_502_not_raw_500(
     response = client.post("/query", json={"query": "what is entropy?", "mode": "naive"})
     assert response.status_code == 502
     assert "LLM provider request failed" in response.json()["detail"]
+
+
+def test_stream_endpoint_emits_stages_tokens_and_verified_final(
+    client: TestClient, monkeypatch
+) -> None:
+    import anchorag.api.app as app_module
+
+    class StreamingLLM:
+        async def generate(self, prompt: str) -> str:
+            raise AssertionError("streaming path must use generate_stream")
+
+        async def generate_stream(self, prompt: str):
+            for piece in ("A test ", "answer. ", "[chunk:1]"):
+                yield piece
+
+    monkeypatch.setattr(app_module, "build_llm", lambda *a, **kw: StreamingLLM())
+    with client.stream(
+        "POST", "/query/stream", json={"query": "stream probe query", "mode": "naive", "k": 2}
+    ) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        body = "".join(response.iter_text())
+
+    events = [
+        (lines[0].removeprefix("event: "), lines[1].removeprefix("data: "))
+        for block in body.strip().split("\n\n")
+        if (lines := block.split("\n"))
+    ]
+    names = [name for name, _ in events]
+    # Explicit mode: no routing stage; retrieval → generation → verification.
+    assert names[0] == "stage" and '"retrieving"' in events[0][1]
+    assert "retrieved" in names
+    assert names.count("token") == 3
+    assert names[-1] == "final"
+
+    import json as json_
+
+    final = json_.loads(events[-1][1])
+    assert final["answer"] == "A test answer. [chunk:1]"
+    assert final["mode"] == "naive"
+    assert final["grounding"]["claims"]  # verification ran on the streamed text
+
+
+def test_repeated_query_is_served_from_response_cache(client: TestClient, monkeypatch) -> None:
+    import anchorag.api.app as app_module
+
+    calls = {"n": 0}
+
+    class CountingLLM:
+        async def generate(self, prompt: str) -> str:
+            calls["n"] += 1
+            return "A test answer. [chunk:1]"
+
+    monkeypatch.setattr(app_module, "build_llm", lambda *a, **kw: CountingLLM())
+    body = {"query": "response cache probe query", "mode": "naive", "k": 2}
+
+    first = client.post("/query", json=body)
+    assert first.status_code == 200
+    assert first.json()["cached"] is False
+    llm_calls_after_first = calls["n"]
+
+    second = client.post("/query", json=body)
+    assert second.status_code == 200
+    assert second.json()["cached"] is True
+    assert calls["n"] == llm_calls_after_first  # no new LLM work
+    assert second.json()["answer"] == first.json()["answer"]

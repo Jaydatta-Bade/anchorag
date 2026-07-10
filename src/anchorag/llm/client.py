@@ -13,6 +13,7 @@ role, kept as a fallback below OpenAI.
 """
 
 import logging
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 log = logging.getLogger(__name__)
@@ -22,6 +23,17 @@ KIMI_BASE_URL = "https://api.moonshot.ai/v1"
 
 class LLM(Protocol):
     async def generate(self, prompt: str) -> str: ...
+
+
+async def stream_generate(llm: LLM, prompt: str) -> AsyncIterator[str]:
+    """Yield answer text incrementally, falling back to one whole-answer
+    chunk for providers without a generate_stream implementation."""
+    inner = getattr(llm, "generate_stream", None)
+    if inner is None:
+        yield await llm.generate(prompt)
+        return
+    async for delta in inner(prompt):
+        yield delta
 
 
 class GeminiLLM:
@@ -65,6 +77,21 @@ class OpenAILLM:
         if not text:
             raise RuntimeError(f"{self._model} returned an empty response")
         return text
+
+    async def generate_stream(self, prompt: str) -> AsyncIterator[str]:
+        stream = await self._client.chat.completions.create(
+            model=self._model,
+            messages=[{"role": "user", "content": prompt}],
+            stream=True,
+        )
+        got_text = False
+        async for event in stream:
+            delta = event.choices[0].delta.content if event.choices else None
+            if delta:
+                got_text = True
+                yield delta
+        if not got_text:
+            raise RuntimeError(f"{self._model} streamed an empty response")
 
 
 class KimiLLM:

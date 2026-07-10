@@ -1,20 +1,27 @@
+import asyncio
+import contextlib
+import json
 import logging
+import time
 from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from google.genai.errors import APIError as GenaiAPIError
 from openai import APIError as OpenAIAPIError
 from pydantic import BaseModel, Field
 
 from anchorag import __version__
 from anchorag.agentic import AgenticRag
+from anchorag.api.cache import ResponseCache
 from anchorag.config import get_settings
-from anchorag.grounding.service import generate_grounded
+from anchorag.grounding.service import generate_grounded, grounded_prompt, verify_and_log
 from anchorag.ingestion import db
-from anchorag.ingestion.embedder import BgeM3Embedder
+from anchorag.ingestion.embedder import BgeM3Embedder, CachingEmbedder
 from anchorag.llm import build_llm
+from anchorag.llm.client import stream_generate
 from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
 from anchorag.retrieval.reranker import BgeReranker
@@ -62,16 +69,40 @@ class QueryResponse(BaseModel):
     retrieval_ms: float
     rerank_ms: float = 0.0
     generation_ms: float
+    cached: bool = False
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     app.state.pool = await db.create_pool(settings.database_url)
-    # Models are lazy — they load on first use, not at boot.
-    app.state.embedder = BgeM3Embedder()
+    # Query embeddings go through an LRU cache; repeated questions skip
+    # the encode. (Ingestion uses a bare embedder — see CachingEmbedder.)
+    app.state.embedder = CachingEmbedder(BgeM3Embedder())
     app.state.reranker = BgeReranker()
+    app.state.response_cache = (
+        ResponseCache(settings.response_cache_size, settings.response_cache_ttl_s)
+        if settings.response_cache_size > 0
+        else None
+    )
+
+    # Warm the models in the background so the first query doesn't pay the
+    # ~10s load; startup itself stays fast and /health is green immediately.
+    warmup_task = None
+    if settings.warm_models_on_startup:
+
+        def _warm() -> None:
+            app.state.embedder.embed_texts(["warmup"])
+            app.state.reranker.score("warmup", ["warmup"])
+            log.info("Model warm-up complete")
+
+        warmup_task = asyncio.create_task(asyncio.to_thread(_warm))
+
     yield
+    if warmup_task is not None:
+        warmup_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await warmup_task
     await app.state.pool.close()
 
 
@@ -92,11 +123,10 @@ def create_app() -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
 
-    @app.post("/query")
-    async def query(request: QueryRequest) -> QueryResponse:
+    def _build_llm_or_503():
         settings = get_settings()
         try:
-            llm = build_llm(
+            return build_llm(
                 settings.gemini_api_key,
                 settings.generation_model,
                 settings.moonshot_api_key,
@@ -106,6 +136,74 @@ def create_app() -> FastAPI:
             )
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    async def _retrieve(llm, mode: str, query: str, k: int):
+        """Shared by /query and /query/stream.
+
+        Returns (chunks, retrieval_ms, rerank_ms, sub_questions).
+        """
+        sub_questions: list[str] | None = None
+        async with app.state.pool.acquire() as conn:
+            if mode == "agentic":
+                agentic = AgenticRag(app.state.embedder, app.state.reranker, llm)
+                chunks, sub_questions, timings = await agentic.retrieve(conn, query, k=k)
+                retrieval_ms = timings.get("planning_ms", 0.0) + timings.get("retrieval_ms", 0.0)
+                rerank_ms = timings.get("fusion_ms", 0.0)
+            elif mode == "hybrid":
+                rag = HybridRag(app.state.embedder, app.state.reranker, llm)
+                chunks, retrieval_ms, rerank_ms = await rag.retrieve(conn, query, k=k)
+            else:
+                naive = NaiveRag(app.state.embedder, llm)
+                chunks, retrieval_ms = await naive.retrieve(conn, query, k=k)
+                rerank_ms = 0.0
+        return chunks, retrieval_ms, rerank_ms, sub_questions
+
+    def _build_response(
+        *, answer, report, mode, routed_mode, routing_reasoning, sub_questions,
+        chunks, retrieval_ms, rerank_ms, generation_ms,
+    ) -> QueryResponse:  # fmt: skip
+        return QueryResponse(
+            answer=answer,
+            mode=mode,
+            routed_mode=routed_mode,
+            routing_reasoning=routing_reasoning,
+            sub_questions=sub_questions,
+            chunks=[
+                ChunkResponse(
+                    chunk_id=c.chunk_id,
+                    paper_id=c.paper_id,
+                    chunk_index=c.chunk_index,
+                    text=c.text,
+                    score=c.score,
+                )
+                for c in chunks
+            ],
+            grounding=GroundingResponse(
+                all_grounded=report.all_grounded,
+                claims=[
+                    ClaimResponse(
+                        text=c.text,
+                        cited_ids=list(c.cited_ids),
+                        verdict=c.verdict.value,
+                        support_score=c.support_score,
+                    )
+                    for c in report.claims
+                ],
+            ),
+            retrieval_ms=retrieval_ms,
+            rerank_ms=rerank_ms,
+            generation_ms=generation_ms,
+        )
+
+    @app.post("/query")
+    async def query(request: QueryRequest) -> QueryResponse:
+        cache: ResponseCache | None = app.state.response_cache
+        cache_key = (request.query, request.mode, request.k)
+        if cache is not None and (hit := cache.get(cache_key)) is not None:
+            log.info("Response cache hit for query=%r mode=%s", request.query, request.mode)
+            return hit.model_copy(update={"cached": True})
+
+        llm = _build_llm_or_503()
 
         routed_mode: str | None = None
         routing_reasoning: str | None = None
@@ -121,28 +219,10 @@ def create_app() -> FastAPI:
             routing_reasoning = decision.reasoning
             effective_mode = decision.mode
 
-        sub_questions: list[str] | None = None
         try:
-            async with app.state.pool.acquire() as conn:
-                if effective_mode == "agentic":
-                    agentic = AgenticRag(app.state.embedder, app.state.reranker, llm)
-                    chunks, sub_questions, timings = await agentic.retrieve(
-                        conn, request.query, k=request.k
-                    )
-                    retrieval_ms = timings.get("planning_ms", 0.0) + timings.get(
-                        "retrieval_ms", 0.0
-                    )
-                    rerank_ms = timings.get("fusion_ms", 0.0)
-                elif effective_mode == "hybrid":
-                    rag = HybridRag(app.state.embedder, app.state.reranker, llm)
-                    chunks, retrieval_ms, rerank_ms = await rag.retrieve(
-                        conn, request.query, k=request.k
-                    )
-                else:
-                    naive = NaiveRag(app.state.embedder, llm)
-                    chunks, retrieval_ms = await naive.retrieve(conn, request.query, k=request.k)
-                    rerank_ms = 0.0
-
+            chunks, retrieval_ms, rerank_ms, sub_questions = await _retrieve(
+                llm, effective_mode, request.query, request.k
+            )
             # All modes share the grounding layer: cited generation + verification.
             generation = await generate_grounded(
                 llm, request.query, {c.chunk_id: c.text for c in chunks}
@@ -155,37 +235,110 @@ def create_app() -> FastAPI:
             raise HTTPException(
                 status_code=502, detail=f"LLM provider request failed: {exc}"
             ) from exc
-        return QueryResponse(
+        response = _build_response(
             answer=generation.answer,
+            report=generation.report,
             mode=effective_mode,
             routed_mode=routed_mode,
             routing_reasoning=routing_reasoning,
             sub_questions=sub_questions,
-            chunks=[
-                ChunkResponse(
-                    chunk_id=c.chunk_id,
-                    paper_id=c.paper_id,
-                    chunk_index=c.chunk_index,
-                    text=c.text,
-                    score=c.score,
-                )
-                for c in chunks
-            ],
-            grounding=GroundingResponse(
-                all_grounded=generation.report.all_grounded,
-                claims=[
-                    ClaimResponse(
-                        text=c.text,
-                        cited_ids=list(c.cited_ids),
-                        verdict=c.verdict.value,
-                        support_score=c.support_score,
-                    )
-                    for c in generation.report.claims
-                ],
-            ),
+            chunks=chunks,
             retrieval_ms=retrieval_ms,
             rerank_ms=rerank_ms,
             generation_ms=generation.generation_ms,
+        )
+        if cache is not None:
+            cache.put(cache_key, response)
+        return response
+
+    def _sse(event: str, data: dict | str) -> str:
+        payload = data if isinstance(data, str) else json.dumps(data)
+        return f"event: {event}\ndata: {payload}\n\n"
+
+    @app.post("/query/stream")
+    async def query_stream(request: QueryRequest) -> StreamingResponse:
+        """Server-sent events: pipeline stages, live tokens, then the final
+        verified payload.
+
+        Grounding still gates the result — tokens stream as provisional text
+        and the `final` event carries the verified claims; the client swaps
+        the raw stream for the cited view when it arrives. Nothing is
+        presented as verified before verification ran (CLAUDE.md rule #1).
+        """
+        cache: ResponseCache | None = app.state.response_cache
+        cache_key = (request.query, request.mode, request.k)
+        llm = _build_llm_or_503()
+
+        async def events():
+            if cache is not None and (hit := cache.get(cache_key)) is not None:
+                log.info("Response cache hit (stream) for query=%r", request.query)
+                yield _sse("final", hit.model_copy(update={"cached": True}).model_dump_json())
+                return
+            try:
+                routed_mode: str | None = None
+                routing_reasoning: str | None = None
+                effective_mode = request.mode
+                if effective_mode is None:
+                    yield _sse("stage", {"stage": "routing"})
+                    decision = await QueryRouter(llm).route(request.query)
+                    routed_mode = decision.mode
+                    routing_reasoning = decision.reasoning
+                    effective_mode = decision.mode
+                    yield _sse("routed", {"mode": routed_mode, "reasoning": routing_reasoning})
+
+                yield _sse("stage", {"stage": "retrieving", "mode": effective_mode})
+                chunks, retrieval_ms, rerank_ms, sub_questions = await _retrieve(
+                    llm, effective_mode, request.query, request.k
+                )
+                yield _sse(
+                    "retrieved",
+                    {
+                        "n_chunks": len(chunks),
+                        "retrieval_ms": retrieval_ms,
+                        "rerank_ms": rerank_ms,
+                        "sub_questions": sub_questions,
+                    },
+                )
+
+                yield _sse("stage", {"stage": "generating"})
+                chunks_by_id = {c.chunk_id: c.text for c in chunks}
+                prompt = grounded_prompt(request.query, chunks_by_id)
+                t0 = time.perf_counter()
+                parts: list[str] = []
+                async for delta in stream_generate(llm, prompt):
+                    parts.append(delta)
+                    yield _sse("token", {"text": delta})
+                generation_ms = (time.perf_counter() - t0) * 1000
+                answer = "".join(parts)
+
+                yield _sse("stage", {"stage": "verifying"})
+                report = verify_and_log(answer, chunks_by_id)
+                response = _build_response(
+                    answer=answer,
+                    report=report,
+                    mode=effective_mode,
+                    routed_mode=routed_mode,
+                    routing_reasoning=routing_reasoning,
+                    sub_questions=sub_questions,
+                    chunks=chunks,
+                    retrieval_ms=retrieval_ms,
+                    rerank_ms=rerank_ms,
+                    generation_ms=generation_ms,
+                )
+                if cache is not None:
+                    cache.put(cache_key, response)
+                yield _sse("final", response.model_dump_json())
+            except RouterError as exc:
+                log.exception("Routing failed (stream) for query=%r", request.query)
+                yield _sse("error", {"detail": f"Routing failed: {exc}"})
+            except (OpenAIAPIError, GenaiAPIError) as exc:
+                log.exception("LLM provider call failed (stream) for query=%r", request.query)
+                yield _sse("error", {"detail": f"LLM provider request failed: {exc}"})
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     return app

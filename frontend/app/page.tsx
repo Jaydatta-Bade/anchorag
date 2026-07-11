@@ -25,6 +25,8 @@ interface Exchange {
 const EXAMPLES = [
   "What is entanglement entropy?",
   "How does the Rényi divergence generalize relative entropy?",
+  "What is community detection in networks?",
+  "How are black hole perturbations described mathematically?",
   "Compare how different papers approach quantum phase transitions",
 ];
 
@@ -105,6 +107,7 @@ export default function Home() {
   const corpusLine = stats
     ? `${stats.papers.toLocaleString()} arXiv papers · ${stats.chunks.toLocaleString()} chunks`
     : "arXiv corpus";
+  const placeholder = stats ? `Ask the corpus — ${corpusLine}…` : "Ask the corpus…";
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-1 flex-col px-4">
@@ -117,12 +120,23 @@ export default function Home() {
 
       <main className="flex flex-1 flex-col gap-5 pb-44">
         {exchanges.length === 0 && (
-          <div className="rise-in mt-14 space-y-7 text-center">
-            <p className="mx-auto max-w-sm font-serif text-lg leading-relaxed text-muted">
-              Ask anything about the corpus. Every claim in every answer is{" "}
-              <span className="text-paper">verified against its source</span> — or flagged.
-            </p>
+          <div className="rise-in mt-12 space-y-7 text-center">
+            <div className="mx-auto max-w-md space-y-3">
+              <p className="font-serif text-lg leading-relaxed text-muted">
+                Ask anything about the corpus. Every claim in every answer is{" "}
+                <span className="text-paper">verified against its source</span> — or flagged.
+              </p>
+              <p className="font-serif text-sm leading-relaxed text-faint">
+                The corpus is full-text arXiv research papers — quantum physics and entanglement,
+                condensed matter and superconductivity, black holes, high-energy physics, and
+                complex networks. Simple questions route to fast retrieval; comparative,
+                multi-paper questions escalate to agentic multi-hop.
+              </p>
+            </div>
             <div className="flex flex-col items-center gap-2">
+              <span className="font-mono text-[0.6rem] tracking-widest text-faint">
+                TRY ONE OF THESE
+              </span>
               {EXAMPLES.map((q) => (
                 <button
                   key={q}
@@ -210,7 +224,7 @@ export default function Home() {
 
       <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/95 to-transparent pb-4 pt-8">
         <div className="mx-auto w-full max-w-2xl px-4">
-          <Composer onSubmit={ask} busy={busy} placeholder={`Ask the corpus — ${corpusLine}…`} />
+          <Composer onSubmit={ask} busy={busy} placeholder={placeholder} />
         </div>
       </div>
     </div>

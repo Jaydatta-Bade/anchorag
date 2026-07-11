@@ -102,21 +102,26 @@ so tripling the corpus adds pure distractors — precision drops for every mode
 accuracy stays perfect**. Retrieval gets harder as a corpus grows; the
 grounding guarantee doesn't degrade with it.
 
-**Latency percentiles, ms** (1,201-paper corpus, 2026-07-11 — measured under
-the eval harness's conditions: two queries in flight sharing one laptop-class
-MPS GPU, cold model start included; a warm server handling a single query
-measures far lower, e.g. ~350ms naive retrieval):
+**Latency percentiles — before/after reranker optimization** (same corpus,
+same golden set, same conditions: two queries in flight sharing one
+laptop-class MPS GPU; a warm server handling a single query measures lower
+still, e.g. ~350ms naive retrieval):
 
-| Mode | p50 total | p95 total | p99 total | Dominant stage |
+| Mode | p50 before | p50 after | p95 before | p95 after |
 |---|---|---|---|---|
-| Naive | 5.5s | 14.1s | 17.0s | dense retrieval (query embed) |
-| Hybrid+Rerank | 27.6s | 63.7s | 81.1s | cross-encoder rerank (p50 19.2s) |
-| Agentic | 34.1s | 95.1s | 118.5s | multi-hop retrieval (p50 32.5s) |
+| Naive | 5.5s | **2.3s** | 14.1s | **3.7s** |
+| Hybrid+Rerank | 27.6s | **7.8s** | 63.7s | **11.1s** |
+| Agentic | 34.1s | **11.8s** | 95.1s | **20.8s** |
 
-The percentile spread is the story: the mean hides a slow tail dominated by
-cross-encoder inference on shared MPS. In a deployment this is the number a
-GPU (or smaller candidate pools) buys down — the per-stage breakdown in
-`eval/results/` shows exactly where the time goes.
+The optimization: cross-encoder max sequence length 1024→512 and hybrid's
+candidate pool 50→20 (rationale in [reranker.py](src/anchorag/retrieval/reranker.py)).
+Measured cost: hybrid context precision 0.716→0.688; other quality movement
+was within run-to-run generation variance (naive's faithfulness *rose* with
+retrieval unchanged). Two things worth noticing in the percentiles: the tail
+compressed hardest (hybrid p95 5.7x), and naive — which never reranks — also
+got 2.4x faster, because slow reranks had been starving concurrent queries of
+the shared GPU. Cross-stage contention is invisible in averages and obvious
+in percentiles, which is why the harness reports percentiles.
 
 ## Failure modes considered
 

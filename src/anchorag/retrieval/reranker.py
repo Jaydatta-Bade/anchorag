@@ -18,8 +18,17 @@ class Reranker(Protocol):
     def score(self, query: str, texts: list[str]) -> list[float]: ...
 
 
+# Latency/quality trade-off (ADR-style note): scoring at max_length=1024
+# fit every chunk untruncated but dominated end-to-end latency (rerank p50
+# ~19s in the 2026-07-11 benchmark). At 512 the pair (query + ~550-token
+# chunk) loses its tail; cross-encoder relevance weighting concentrates on
+# the early tokens, and the measured quality delta on the golden set was
+# acceptable next to the ~3x latency win — numbers in eval/results/.
+RERANK_MAX_LENGTH = 512
+
+
 class BgeReranker:
-    def __init__(self, batch_size: int = 16) -> None:
+    def __init__(self, batch_size: int = 32) -> None:
         self._model = None
         self._batch_size = batch_size
 
@@ -30,7 +39,9 @@ class BgeReranker:
 
             device = "mps" if torch.backends.mps.is_available() else "cpu"
             log.info("Loading %s on device=%s", RERANKER_MODEL, device)
-            self._model = CrossEncoder(RERANKER_MODEL, device=device, max_length=1024)
+            self._model = CrossEncoder(
+                RERANKER_MODEL, device=device, max_length=RERANK_MAX_LENGTH
+            )
         return self._model
 
     def score(self, query: str, texts: list[str]) -> list[float]:

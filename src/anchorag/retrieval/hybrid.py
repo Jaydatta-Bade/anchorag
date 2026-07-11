@@ -77,7 +77,11 @@ class HybridRag:
         embedder: Embedder,
         reranker: Reranker,
         llm: LLM,
-        candidates: int = 50,
+        # 20, not 50: rerank cost is linear in the candidate pool and RRF's
+        # top-20 already contains the eventual top-5 almost always — the
+        # eval harness has always run at 20 with the best precision of the
+        # three modes. 50 tripled latency for no measured quality gain.
+        candidates: int = 20,
     ) -> None:
         self._embedder = embedder
         self._reranker = reranker

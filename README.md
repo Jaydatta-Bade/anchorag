@@ -1,49 +1,179 @@
 # AnchorAG
 
-A production-grade retrieval engine demonstrating three retrieval strategies
-behind one interface — naive RAG, hybrid+reranked RAG, and agentic multi-hop
-RAG — with a query router that picks the right one, and a citation-grounding
-layer that guarantees every generated claim traces back to a real, verifiable
-source chunk.
+**Three retrieval strategies behind one interface — with a grounding layer that
+verifies every generated claim against a real source chunk, or flags it.**
 
-> 🚧 Under construction, phase by phase. The full README (architecture,
-> benchmarks, trade-offs) is filled in at Phase 11 — numbers only go here
-> once the eval harness in this repo has actually produced them.
+Most RAG demos trust the LLM to cite honestly. This one doesn't: after
+generation, a deterministic verifier checks each claim's text against the
+chunks it cites and renders a verdict (`grounded` / `unsupported` / `uncited` /
+`synthesized`). Unverifiable claims are flagged in the UI and the logs — never
+silently presented as fact. Everything else in the system exists to make that
+guarantee cheap, fast, and observable.
 
-## Quick start (Phase 0)
+## Architecture
 
-```bash
-docker compose up -d          # Postgres 17 + pgvector 0.8
-uv sync                       # install dependencies into .venv
-
-# ingest the demo corpus (Phase 1)
-uv run scripts/fetch_corpus.py --stage 1
-uv run python -m anchorag.ingestion.pipeline --stage 1 --limit 1500
-
-uv run uvicorn anchorag.api.app:app --reload
-curl localhost:8000/health    # {"status":"ok","version":"0.1.0"}
+```
+                        ┌──────────────────┐
+   User Query  ────────▶│  Query Router     │  (LLM classifier, logged reasoning)
+   (+ thread history →  └────────┬─────────┘
+    condensed into a             │
+    standalone question)         │
+              ┌──────────────────┼──────────────────┐
+              ▼                  ▼                   ▼
+      ┌──────────────┐  ┌────────────────┐  ┌─────────────────┐
+      │  Naive Mode   │  │ Hybrid+Rerank  │  │  Agentic Multi-  │
+      │ dense top-k   │  │ dense ∪ BM25   │  │  Hop (LangGraph) │
+      │               │  │ → RRF → cross- │  │  plan → retrieve │
+      │               │  │ encoder rerank │  │  → fuse (MMR)    │
+      └──────┬───────┘  └───────┬────────┘  └────────┬─────────┘
+             │                  │                    │
+             └──────────────────┼────────────────────┘
+                                 ▼
+                      ┌─────────────────────┐
+                      │ Citation Grounding   │  every claim ↦ chunk ID,
+                      │  & Verification      │  verified or flagged
+                      └──────────┬──────────┘
+                                 ▼
+                    Grounded answer, streamed over SSE
+                    with a live pipeline trace in the UI
 ```
 
-## Frontend (Phase 9)
+- **Naive**: single-pass dense retrieval (bge-m3 → pgvector HNSW). The baseline.
+- **Hybrid+Rerank**: dense + Postgres full-text search fused with Reciprocal
+  Rank Fusion, then a bge-reranker-v2-m3 cross-encoder narrows to top-k. The
+  production default.
+- **Agentic**: for comparative/multi-hop questions — an LLM planner decomposes
+  the query, retrieval runs per sub-question, results are deduplicated and
+  diversified with MMR (reusing stored embeddings), then synthesized.
+- **Router**: one prompted LLM call picks the mode and logs its reasoning; a
+  malformed routing decision is a hard error, never a silent default.
+- **Conversation memory**: the client sends its thread; follow-ups are
+  condensed into standalone questions before retrieval. History is fenced off
+  as continuity-only context — the verifier only ever accepts retrieved chunks
+  as evidence, so a prior answer can never become a "source".
+
+## Key engineering decisions
+
+| Decision | Why |
+|---|---|
+| **pgvector over a dedicated vector DB** | Free to run locally, SQL joins/filtering for free, and sub-100ms HNSW at this scale. The sparse index (GIN over a generated `tsvector`) lives beside the vectors — no separate search infra. |
+| **Chunking: ~350 words, 60-word overlap, paragraph-aware** | 350 words ≈ the 256–512-token passage-retrieval sweet spot; overlap keeps boundary-straddling facts intact; a hard word-window fallback survives punctuation-free formula text (a real OOM we hit). Deterministic, so chunk IDs stay stable — the grounding layer depends on that. |
+| **Self-hosted bge-m3 + bge-reranker-v2-m3** | Zero per-token cost for the expensive parts (embedding, reranking); the only paid API is generation over already-retrieved chunks. Query and document embeddings must come from the same model — never mixed. |
+| **Grounding threshold 0.6, not 0.5** | The canonical adversarial case — a claim stitched half-and-half from two unrelated chunks — scores exactly 0.5 against each source. 0.6 rejects it. Covered by unit tests. |
+| **Compute-bound work off the event loop** | Embedding/reranking run via `asyncio.to_thread`; before this fix one query's rerank blocked every other request, including `/health` (verified: 10ms health responses mid-rerank after the fix). |
+| **Warm-up + two caches** | Background model warm-up at startup (first-query retrieval 3.3s → ~350ms measured); an LRU cache on query embeddings; a TTL response cache (repeat query: 12ms, visibly badged "cached"). |
+| **Modal A10G for bulk embedding only** | The GPU is for the one-time corpus pass, not the serving path. Measured: ~270 papers/min, $0.31 for 1,200 papers; a 75k-paper run projects to ~4.5h/~$7. The app itself runs fully local. |
+| **Streaming with a verification gate** | Tokens stream live over SSE, but the UI presents them as provisional; the final event carries the verifier's verdicts and the client swaps in the cited view. Fast UX without weakening the guarantee. |
+
+## Benchmarks
+
+Produced by `eval/run_benchmarks.py` against a 50-query golden dataset
+(25 simple / 15 complex / 10 multi-hop, synthesized from real corpus chunks so
+ground truth is known). Metric definitions are documented and unit-tested in
+[eval/metrics.py](eval/metrics.py). Generation: `gpt-5.4-mini`.
+
+**Quality, per mode** (149/150 runs completed, 400-paper corpus, 2026-07-06):
+
+| Mode | Context precision | Context recall | Faithfulness | Citation accuracy |
+|---|---|---|---|---|
+| Naive | 0.756 | 0.920 | 0.750 | 0.982 |
+| Hybrid+Rerank | **0.840** | 0.930 | 0.720 | 0.977 |
+| Agentic | 0.752 | **0.980** | 0.768 | **1.000** |
+
+The trade-offs land where the design says they should: hybrid's RRF+rerank buys
+precision; agentic's decomposition buys recall (a multi-hop question needs
+*both* source papers represented) and perfect citation accuracy; naive is the
+fast baseline. Faithfulness in the 0.72–0.77 band is a real finding, not a
+rounding artifact — see "Failure modes" below, and note the metric counts a
+correct "I don't know" refusal as unfaithful (documented caveat in
+`eval/metrics.py`).
+
+**Same golden set, corpus tripled to 1,201 papers** (150/150 runs, 2026-07-11):
+
+| Mode | Context precision | Context recall | Faithfulness | Citation accuracy |
+|---|---|---|---|---|
+| Naive | 0.604 | 0.820 | 0.629 | **1.000** |
+| Hybrid+Rerank | **0.716** | 0.800 | 0.694 | **1.000** |
+| Agentic | 0.679 | **0.960** | 0.715 | **1.000** |
+
+An honest scaling result: the golden queries target the original 400 papers,
+so tripling the corpus adds pure distractors — precision drops for every mode
+(hybrid still leads), agentic's recall holds up best (0.96), and **citation
+accuracy stays perfect**. Retrieval gets harder as a corpus grows; the
+grounding guarantee doesn't degrade with it.
+
+**Latency percentiles, ms** (1,201-paper corpus, 2026-07-11 — measured under
+the eval harness's conditions: two queries in flight sharing one laptop-class
+MPS GPU, cold model start included; a warm server handling a single query
+measures far lower, e.g. ~350ms naive retrieval):
+
+| Mode | p50 total | p95 total | p99 total | Dominant stage |
+|---|---|---|---|---|
+| Naive | 5.5s | 14.1s | 17.0s | dense retrieval (query embed) |
+| Hybrid+Rerank | 27.6s | 63.7s | 81.1s | cross-encoder rerank (p50 19.2s) |
+| Agentic | 34.1s | 95.1s | 118.5s | multi-hop retrieval (p50 32.5s) |
+
+The percentile spread is the story: the mean hides a slow tail dominated by
+cross-encoder inference on shared MPS. In a deployment this is the number a
+GPU (or smaller candidate pools) buys down — the per-stage breakdown in
+`eval/results/` shows exactly where the time goes.
+
+## Failure modes considered
+
+**Hallucinated precision, caught.** During a live eval run the model answered a
+sum-rule question with *"Its empirical value is known to be 3.706."* — a number
+appearing in no retrieved chunk. The verifier flagged it `unsupported` and the
+UI shows the claim in the flagged list instead of presenting it as fact. This
+is the exact failure class the grounding layer exists for.
+
+**Cross-chunk synthesis.** An answer that stitches half a claim from one chunk
+and half from an unrelated one scores ≤0.5 against each cited source and is
+rejected by the 0.6 threshold — covered by adversarial unit tests in
+[tests/test_grounding.py](tests/test_grounding.py).
+
+**Conversation laundering.** With chat memory enabled, a hallucination in turn
+2 must not become "evidence" for turn 5 — history is injected as
+continuity-only context and the verifier accepts retrieved chunks exclusively.
+
+**Provider failure.** LLM timeouts/disconnects surface as clean 502s with the
+full traceback in server logs (regression-tested), never raw 500s; an
+unparseable router decision is a hard error, not a silent fallback.
+
+## How to run it
 
 ```bash
-cd frontend
-npm install
-cp .env.local.example .env.local   # points at localhost:8000 by default
-npm run dev                        # http://localhost:3000
+docker compose up -d              # Postgres 17 + pgvector 0.8
+uv sync                           # install into .venv
+cp .env.example .env              # add OPENAI_API_KEY (or GEMINI_API_KEY)
+
+uv run scripts/fetch_corpus.py --stage 1                       # fetch corpus → parquet
+uv run python -m anchorag.ingestion.pipeline --stage 1 --limit 400   # chunk + embed + index
+
+uv run uvicorn anchorag.api.app:app --port 8000                # API
+cd frontend && npm install && cp .env.local.example .env.local && npm run dev   # UI → :3000
 ```
 
-Query box with a mode override (auto/naive/hybrid/agentic), inline citation
-chips that expand to the source chunk, a grounding banner, and a per-query
-latency readout. Requires the backend running (previous section).
+The eval harness: `uv run python -m eval.run_benchmarks --k 5 --concurrency 2`
+(details and provider notes in [eval/README.md](eval/README.md)).
+
+Optional bulk embedding on Modal (one-time, for a larger corpus):
+`uv run modal run scripts/modal_embed.py --limit 1200` — see
+[scripts/modal_embed.py](scripts/modal_embed.py) for the measured
+cost/throughput and the resumability design.
+
+## Tech stack
+
+Python 3.12 · FastAPI (async, SSE streaming) · pgvector 0.8 / Postgres 17 ·
+sentence-transformers (bge-m3 embeddings, bge-reranker-v2-m3 cross-encoder,
+MPS-accelerated) · LangGraph (agentic pipeline) · OpenAI `gpt-5.4-mini`
+(generation; Gemini/Moonshot fallbacks behind one provider protocol) · Modal
+(A10G bulk embedding) · Next.js 16 + Tailwind v4 (frontend) · pytest (105
+tests) + ruff · uv for dependency management.
 
 ## Development
 
 ```bash
-uv run pytest                 # backend tests
-uv run ruff check .           # backend lint
-uv run ruff format .          # backend format
-
-cd frontend && npm run lint   # frontend lint
-cd frontend && npx tsc --noEmit  # frontend type-check
+uv run pytest                     # backend tests
+uv run ruff check . && uv run ruff format --check .
+cd frontend && npm run lint && npx tsc --noEmit
 ```

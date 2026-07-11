@@ -9,7 +9,11 @@ import logging
 import time
 from dataclasses import dataclass
 
-from anchorag.grounding.prompts import GROUNDED_PROMPT_TEMPLATE, format_context
+from anchorag.grounding.prompts import (
+    GROUNDED_PROMPT_TEMPLATE,
+    HISTORY_SECTION_TEMPLATE,
+    format_context,
+)
 from anchorag.grounding.verifier import GroundingReport, verify_answer
 from anchorag.llm.client import LLM
 
@@ -23,8 +27,13 @@ class GroundedGeneration:
     generation_ms: float
 
 
-def grounded_prompt(question: str, chunks_by_id: dict[int, str]) -> str:
-    return GROUNDED_PROMPT_TEMPLATE.format(context=format_context(chunks_by_id), question=question)
+def grounded_prompt(question: str, chunks_by_id: dict[int, str], history_text: str = "") -> str:
+    history_section = HISTORY_SECTION_TEMPLATE.format(history=history_text) if history_text else ""
+    return GROUNDED_PROMPT_TEMPLATE.format(
+        history_section=history_section,
+        context=format_context(chunks_by_id),
+        question=question,
+    )
 
 
 def verify_and_log(answer: str, chunks_by_id: dict[int, str]) -> GroundingReport:
@@ -42,9 +51,9 @@ def verify_and_log(answer: str, chunks_by_id: dict[int, str]) -> GroundingReport
 
 
 async def generate_grounded(
-    llm: LLM, question: str, chunks_by_id: dict[int, str]
+    llm: LLM, question: str, chunks_by_id: dict[int, str], history_text: str = ""
 ) -> GroundedGeneration:
-    prompt = grounded_prompt(question, chunks_by_id)
+    prompt = grounded_prompt(question, chunks_by_id, history_text)
     t0 = time.perf_counter()
     answer = await llm.generate(prompt)
     generation_ms = (time.perf_counter() - t0) * 1000

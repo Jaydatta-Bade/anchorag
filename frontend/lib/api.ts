@@ -1,9 +1,15 @@
 export type Mode = "naive" | "hybrid" | "agentic";
 
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
 export interface QueryRequest {
   query: string;
   k?: number;
   mode?: Mode | null;
+  history?: ChatTurn[];
 }
 
 export interface ChunkResult {

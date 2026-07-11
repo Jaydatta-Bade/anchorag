@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fetchStats, type CorpusStats, type Mode, type QueryResponse } from "@/lib/api";
+import {
+  fetchStats,
+  type ChatTurn,
+  type CorpusStats,
+  type Mode,
+  type QueryResponse,
+} from "@/lib/api";
 import { streamQuery, type Stage } from "@/lib/stream";
 import { AnswerView } from "@/components/AnswerView";
 import { Composer } from "@/components/Composer";
@@ -13,6 +19,7 @@ interface Exchange {
   query: string;
   requestedMode: Mode | null;
   stage: Stage | null;
+  condensedQuery: string | null;
   routedMode: Mode | null;
   routingReasoning: string | null;
   subQuestions: string[] | null;
@@ -20,6 +27,16 @@ interface Exchange {
   streamed: string;
   response: QueryResponse | null;
   error: string | null;
+}
+
+/** The thread so far, as the backend expects it — completed turns only. */
+function buildHistory(exchanges: Exchange[]): ChatTurn[] {
+  return exchanges
+    .filter((e) => e.response !== null)
+    .flatMap((e): ChatTurn[] => [
+      { role: "user", content: e.query },
+      { role: "assistant", content: e.response!.answer },
+    ]);
 }
 
 const EXAMPLES = [
@@ -55,13 +72,15 @@ export default function Home() {
 
   async function ask(query: string, mode: Mode | null) {
     const id = nextId.current++;
+    const history = buildHistory(exchanges);
     setExchanges((prev) => [
       ...prev,
       {
         id,
         query,
         requestedMode: mode,
-        stage: mode === null ? "routing" : "retrieving",
+        stage: history.length > 0 ? "condensing" : mode === null ? "routing" : "retrieving",
+        condensedQuery: null,
         routedMode: null,
         routingReasoning: null,
         subQuestions: null,
@@ -74,9 +93,10 @@ export default function Home() {
     setBusy(true);
     try {
       await streamQuery(
-        { query, mode },
+        { query, mode, history },
         {
           onStage: (stage) => patch(id, { stage }),
+          onCondensed: (condensedQuery) => patch(id, { condensedQuery }),
           onRouted: (routedMode, routingReasoning) => patch(id, { routedMode, routingReasoning }),
           onRetrieved: (info) =>
             patch(id, {
@@ -179,6 +199,12 @@ export default function Home() {
                   )}
                 </div>
 
+                {e.condensedQuery && (
+                  <p className="font-mono text-[0.7rem] text-muted">
+                    <span className="text-faint">interpreted as:</span> {e.condensedQuery}
+                  </p>
+                )}
+
                 {e.subQuestions && e.subQuestions.length > 0 && (
                   <ol className="space-y-1 font-mono text-[0.7rem] text-muted">
                     {e.subQuestions.map((q, i) => (
@@ -208,6 +234,7 @@ export default function Home() {
                 ) : (
                   !e.error && (
                     <p className="font-mono text-xs text-faint">
+                      {e.stage === "condensing" && "reading the conversation…"}
                       {e.stage === "routing" && "choosing a retrieval strategy…"}
                       {e.stage === "retrieving" && "searching the corpus…"}
                       {e.stage === "generating" && "writing…"}

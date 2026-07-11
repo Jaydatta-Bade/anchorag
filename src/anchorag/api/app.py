@@ -22,6 +22,7 @@ from anchorag.ingestion import db
 from anchorag.ingestion.embedder import BgeM3Embedder, CachingEmbedder
 from anchorag.llm import build_llm
 from anchorag.llm.client import stream_generate
+from anchorag.retrieval.condense import ChatTurn, condense_query, format_history
 from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
 from anchorag.retrieval.reranker import BgeReranker
@@ -30,12 +31,20 @@ from anchorag.retrieval.router import QueryRouter, RouterError
 log = logging.getLogger(__name__)
 
 
+class ChatTurnRequest(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1)
+
+
 class QueryRequest(BaseModel):
     query: str = Field(min_length=1)
     k: int = Field(default=5, ge=1, le=50)
     # None (default) = let the router decide. Explicit values bypass it —
     # useful for benchmarking modes head-to-head against the same query.
     mode: Literal["naive", "hybrid", "agentic"] | None = None
+    # Prior turns of this thread (client-held; the backend stays stateless).
+    # Follow-ups are condensed into a standalone question before retrieval.
+    history: list[ChatTurnRequest] = Field(default_factory=list, max_length=24)
 
 
 class ChunkResponse(BaseModel):
@@ -206,19 +215,33 @@ def create_app() -> FastAPI:
     @app.post("/query")
     async def query(request: QueryRequest) -> QueryResponse:
         cache: ResponseCache | None = app.state.response_cache
+        # Follow-ups depend on their thread — caching by query text alone
+        # would cross-contaminate threads, so history requests skip the cache.
+        use_cache = cache is not None and not request.history
         cache_key = (request.query, request.mode, request.k)
-        if cache is not None and (hit := cache.get(cache_key)) is not None:
+        if use_cache and (hit := cache.get(cache_key)) is not None:
             log.info("Response cache hit for query=%r mode=%s", request.query, request.mode)
             return hit.model_copy(update={"cached": True})
 
         llm = _build_llm_or_503()
+
+        history = [ChatTurn(t.role, t.content) for t in request.history]
+        try:
+            effective_query = (
+                await condense_query(llm, history, request.query) if history else request.query
+            )
+        except (OpenAIAPIError, GenaiAPIError) as exc:
+            log.exception("Condensation failed for query=%r", request.query)
+            raise HTTPException(
+                status_code=502, detail=f"LLM provider request failed: {exc}"
+            ) from exc
 
         routed_mode: str | None = None
         routing_reasoning: str | None = None
         effective_mode = request.mode
         if effective_mode is None:
             try:
-                decision = await QueryRouter(llm).route(request.query)
+                decision = await QueryRouter(llm).route(effective_query)
             except RouterError as exc:
                 # Fail loud per project principle #4 — a broken router must
                 # surface as an error, not silently pick a mode.
@@ -229,11 +252,14 @@ def create_app() -> FastAPI:
 
         try:
             chunks, retrieval_ms, rerank_ms, sub_questions = await _retrieve(
-                llm, effective_mode, request.query, request.k
+                llm, effective_mode, effective_query, request.k
             )
             # All modes share the grounding layer: cited generation + verification.
             generation = await generate_grounded(
-                llm, request.query, {c.chunk_id: c.text for c in chunks}
+                llm,
+                effective_query,
+                {c.chunk_id: c.text for c in chunks},
+                history_text=format_history(history) if history else "",
             )
         except (OpenAIAPIError, GenaiAPIError) as exc:
             # Fail loud (logged with full traceback), but the client gets a
@@ -255,7 +281,7 @@ def create_app() -> FastAPI:
             rerank_ms=rerank_ms,
             generation_ms=generation.generation_ms,
         )
-        if cache is not None:
+        if use_cache:
             cache.put(cache_key, response)
         return response
 
@@ -274,21 +300,30 @@ def create_app() -> FastAPI:
         presented as verified before verification ran (CLAUDE.md rule #1).
         """
         cache: ResponseCache | None = app.state.response_cache
+        use_cache = cache is not None and not request.history
         cache_key = (request.query, request.mode, request.k)
         llm = _build_llm_or_503()
 
         async def events():
-            if cache is not None and (hit := cache.get(cache_key)) is not None:
+            if use_cache and (hit := cache.get(cache_key)) is not None:
                 log.info("Response cache hit (stream) for query=%r", request.query)
                 yield _sse("final", hit.model_copy(update={"cached": True}).model_dump_json())
                 return
             try:
+                history = [ChatTurn(t.role, t.content) for t in request.history]
+                effective_query = request.query
+                if history:
+                    yield _sse("stage", {"stage": "condensing"})
+                    effective_query = await condense_query(llm, history, request.query)
+                    if effective_query != request.query:
+                        yield _sse("condensed", {"query": effective_query})
+
                 routed_mode: str | None = None
                 routing_reasoning: str | None = None
                 effective_mode = request.mode
                 if effective_mode is None:
                     yield _sse("stage", {"stage": "routing"})
-                    decision = await QueryRouter(llm).route(request.query)
+                    decision = await QueryRouter(llm).route(effective_query)
                     routed_mode = decision.mode
                     routing_reasoning = decision.reasoning
                     effective_mode = decision.mode
@@ -296,7 +331,7 @@ def create_app() -> FastAPI:
 
                 yield _sse("stage", {"stage": "retrieving", "mode": effective_mode})
                 chunks, retrieval_ms, rerank_ms, sub_questions = await _retrieve(
-                    llm, effective_mode, request.query, request.k
+                    llm, effective_mode, effective_query, request.k
                 )
                 yield _sse(
                     "retrieved",
@@ -310,7 +345,11 @@ def create_app() -> FastAPI:
 
                 yield _sse("stage", {"stage": "generating"})
                 chunks_by_id = {c.chunk_id: c.text for c in chunks}
-                prompt = grounded_prompt(request.query, chunks_by_id)
+                prompt = grounded_prompt(
+                    effective_query,
+                    chunks_by_id,
+                    history_text=format_history(history) if history else "",
+                )
                 t0 = time.perf_counter()
                 parts: list[str] = []
                 async for delta in stream_generate(llm, prompt):
@@ -333,7 +372,7 @@ def create_app() -> FastAPI:
                     rerank_ms=rerank_ms,
                     generation_ms=generation_ms,
                 )
-                if cache is not None:
+                if use_cache:
                     cache.put(cache_key, response)
                 yield _sse("final", response.model_dump_json())
             except RouterError as exc:

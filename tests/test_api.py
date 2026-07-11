@@ -120,6 +120,45 @@ def test_stream_endpoint_emits_stages_tokens_and_verified_final(
     assert final["grounding"]["claims"]  # verification ran on the streamed text
 
 
+def test_follow_up_with_history_is_condensed_before_retrieval(
+    client: TestClient, monkeypatch
+) -> None:
+    import anchorag.api.app as app_module
+
+    class RecordingLLM:
+        def __init__(self) -> None:
+            self.prompts: list[str] = []
+
+        async def generate(self, prompt: str) -> str:
+            self.prompts.append(prompt)
+            if "Standalone question:" in prompt:
+                return "How is entanglement entropy defined for mixed states?"
+            return "A grounded answer. [chunk:1]"
+
+    llm = RecordingLLM()
+    monkeypatch.setattr(app_module, "build_llm", lambda *a, **kw: llm)
+    response = client.post(
+        "/query",
+        json={
+            "query": "and for mixed states?",
+            "mode": "naive",
+            "k": 2,
+            "history": [
+                {"role": "user", "content": "What is entanglement entropy?"},
+                {"role": "assistant", "content": "It measures entanglement for pure states."},
+            ],
+        },
+    )
+    assert response.status_code == 200
+    # First LLM call condensed; the generation prompt then carries the
+    # standalone question AND the fenced-off history section.
+    assert "Standalone question:" in llm.prompts[0]
+    generation_prompt = llm.prompts[-1]
+    assert "How is entanglement entropy defined for mixed states?" in generation_prompt
+    assert "for continuity only" in generation_prompt
+    assert response.json()["cached"] is False
+
+
 def test_repeated_query_is_served_from_response_cache(client: TestClient, monkeypatch) -> None:
     import anchorag.api.app as app_module
 

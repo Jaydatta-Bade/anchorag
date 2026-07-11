@@ -1,9 +1,10 @@
 import type { Mode, QueryRequest, QueryResponse } from "@/lib/api";
 
-export type Stage = "routing" | "retrieving" | "generating" | "verifying";
+export type Stage = "condensing" | "routing" | "retrieving" | "generating" | "verifying";
 
 export interface StreamCallbacks {
   onStage: (stage: Stage) => void;
+  onCondensed?: (query: string) => void;
   onRouted: (mode: Mode, reasoning: string) => void;
   onRetrieved: (info: {
     n_chunks: number;
@@ -47,6 +48,9 @@ export async function streamQuery(request: QueryRequest, callbacks: StreamCallba
     switch (event) {
       case "stage":
         callbacks.onStage(payload.stage);
+        break;
+      case "condensed":
+        callbacks.onCondensed?.(payload.query);
         break;
       case "routed":
         callbacks.onRouted(payload.mode, payload.reasoning);

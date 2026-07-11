@@ -1,7 +1,18 @@
 """Prompt template for citation-grounded generation (shared by all modes)."""
 
+# Conversation history is context for phrasing continuity ONLY. It is
+# deliberately fenced off from the evidence: the verifier checks claims
+# against retrieved chunks, so an answer that "cites" the conversation
+# would be flagged — a prior answer must never become a source.
+HISTORY_SECTION_TEMPLATE = """\
+Earlier conversation (for continuity only — NOT a source; every factual
+sentence still needs a [chunk:ID] citation from the context below):
+{history}
+
+"""
+
 GROUNDED_PROMPT_TEMPLATE = """\
-Answer the question using ONLY the numbered context chunks below.
+{history_section}Answer the question using ONLY the numbered context chunks below.
 
 Citation rules — follow them exactly:
 - After EVERY sentence that states a fact, cite the chunk(s) it comes from

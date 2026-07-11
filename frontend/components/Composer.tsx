@@ -13,9 +13,11 @@ const MODES: { value: Mode | null; label: string }[] = [
 export function Composer({
   onSubmit,
   busy,
+  placeholder = "Ask the corpus…",
 }: {
   onSubmit: (query: string, mode: Mode | null) => void;
   busy: boolean;
+  placeholder?: string;
 }) {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<Mode | null>(null);
@@ -39,7 +41,7 @@ export function Composer({
           }
         }}
         rows={2}
-        placeholder="Ask the corpus — 400 arXiv papers, every claim anchored to its source…"
+        placeholder={placeholder}
         className="w-full resize-none bg-transparent px-4 pt-3.5 font-serif text-[1.02rem] leading-relaxed text-paper placeholder:text-faint focus:outline-none"
       />
       <div className="flex items-center justify-between gap-3 px-3 pb-2.5">

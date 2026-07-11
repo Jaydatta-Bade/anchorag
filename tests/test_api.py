@@ -47,6 +47,13 @@ def test_query_without_llm_key_fails_loud(client: TestClient, monkeypatch) -> No
     assert "No LLM configured" in response.json()["detail"]
 
 
+def test_stats_reports_live_corpus_counts(client: TestClient) -> None:
+    response = client.get("/stats")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["papers"] >= 0 and body["chunks"] >= 0
+
+
 def test_query_validates_input(client: TestClient) -> None:
     assert client.post("/query", json={"query": ""}).status_code == 422
     assert client.post("/query", json={"query": "x", "k": 0}).status_code == 422

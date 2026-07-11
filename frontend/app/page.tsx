@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Mode, QueryResponse } from "@/lib/api";
+import { fetchStats, type CorpusStats, type Mode, type QueryResponse } from "@/lib/api";
 import { streamQuery, type Stage } from "@/lib/stream";
 import { AnswerView } from "@/components/AnswerView";
 import { Composer } from "@/components/Composer";
@@ -31,8 +31,13 @@ const EXAMPLES = [
 export default function Home() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
+  const [stats, setStats] = useState<CorpusStats | null>(null);
   const nextId = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetchStats().then(setStats);
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -40,7 +45,9 @@ export default function Home() {
 
   function patch(id: number, update: Partial<Exchange> | ((e: Exchange) => Partial<Exchange>)) {
     setExchanges((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, ...(typeof update === "function" ? update(e) : update) } : e)),
+      prev.map((e) =>
+        e.id === id ? { ...e, ...(typeof update === "function" ? update(e) : update) } : e,
+      ),
     );
   }
 
@@ -95,31 +102,32 @@ export default function Home() {
     }
   }
 
+  const corpusLine = stats
+    ? `${stats.papers.toLocaleString()} arXiv papers · ${stats.chunks.toLocaleString()} chunks`
+    : "arXiv corpus";
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-1 flex-col px-5">
-      <header className="flex items-baseline justify-between pb-6 pt-8">
-        <h1 className="font-serif text-2xl tracking-tight text-paper">
+    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-1 flex-col px-4">
+      <header className="flex items-baseline justify-between pb-4 pt-6">
+        <h1 className="font-serif text-xl tracking-tight text-paper">
           Anchor<span className="text-amber">AG</span>
         </h1>
-        <span className="font-mono text-[0.62rem] tracking-widest text-faint">
-          GROUNDED RETRIEVAL · 3 MODES · CITED OR FLAGGED
-        </span>
+        <span className="font-mono text-[0.6rem] tracking-widest text-faint">{corpusLine}</span>
       </header>
 
-      <main className="flex flex-1 flex-col gap-8 pb-44">
+      <main className="flex flex-1 flex-col gap-5 pb-44">
         {exchanges.length === 0 && (
-          <div className="rise-in mt-16 space-y-8 text-center">
-            <p className="mx-auto max-w-md font-serif text-xl leading-relaxed text-muted">
-              Ask a question against 400 arXiv papers. Watch the pipeline route, retrieve,
-              generate, and <span className="text-paper">verify every claim</span> against its
-              source.
+          <div className="rise-in mt-14 space-y-7 text-center">
+            <p className="mx-auto max-w-sm font-serif text-lg leading-relaxed text-muted">
+              Ask anything about the corpus. Every claim in every answer is{" "}
+              <span className="text-paper">verified against its source</span> — or flagged.
             </p>
             <div className="flex flex-col items-center gap-2">
               {EXAMPLES.map((q) => (
                 <button
                   key={q}
                   onClick={() => ask(q, null)}
-                  className="rounded-sm border border-line px-3 py-1.5 font-serif text-sm text-muted transition-colors hover:border-amber-dim hover:text-amber"
+                  className="rounded-full border border-line px-4 py-1.5 font-serif text-sm text-muted transition-colors hover:border-amber-dim hover:text-amber"
                 >
                   {q}
                 </button>
@@ -129,70 +137,80 @@ export default function Home() {
         )}
 
         {exchanges.map((e) => (
-          <article key={e.id} className="rise-in space-y-4">
-            <div className="flex items-baseline gap-3">
-              <span className="shrink-0 font-mono text-[0.62rem] tracking-widest text-faint">
-                QUERY
-              </span>
-              <p className="font-serif text-lg italic text-paper/90">{e.query}</p>
+          <div key={e.id} className="rise-in space-y-3">
+            {/* user bubble */}
+            <div className="flex justify-end">
+              <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-amber/10 px-4 py-2.5 font-serif text-[1.02rem] leading-relaxed text-paper">
+                {e.query}
+              </p>
             </div>
 
-            <div className="space-y-4 border-l border-line pl-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <PipelineTrace
-                  stage={e.stage}
-                  done={e.response !== null}
-                  skippedRouting={e.requestedMode !== null}
-                  timings={e.timings}
-                  cached={e.response?.cached}
-                />
-                {(e.response || e.routedMode) && (
-                  <ModeBadge
-                    mode={(e.response?.mode ?? e.routedMode) as Mode}
-                    routed={e.requestedMode === null}
-                    reasoning={e.response?.routing_reasoning ?? e.routingReasoning}
+            {/* assistant bubble */}
+            <div className="flex justify-start">
+              <div className="w-full max-w-[95%] space-y-3 rounded-2xl rounded-bl-sm border border-line bg-surface px-4 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <PipelineTrace
+                    stage={e.stage}
+                    done={e.response !== null}
+                    skippedRouting={e.requestedMode !== null}
+                    timings={e.timings}
+                    cached={e.response?.cached}
                   />
+                  {(e.response || e.routedMode) && (
+                    <ModeBadge
+                      mode={(e.response?.mode ?? e.routedMode) as Mode}
+                      routed={e.requestedMode === null}
+                      reasoning={e.response?.routing_reasoning ?? e.routingReasoning}
+                    />
+                  )}
+                </div>
+
+                {e.subQuestions && e.subQuestions.length > 0 && (
+                  <ol className="space-y-1 font-mono text-[0.7rem] text-muted">
+                    {e.subQuestions.map((q, i) => (
+                      <li key={i}>
+                        <span className="text-faint">↳</span> {q}
+                      </li>
+                    ))}
+                  </ol>
                 )}
-              </div>
 
-              {e.subQuestions && e.subQuestions.length > 0 && (
-                <ol className="space-y-1 font-mono text-xs text-muted">
-                  {e.subQuestions.map((q, i) => (
-                    <li key={i}>
-                      <span className="text-faint">↳ {i + 1}.</span> {q}
-                    </li>
-                  ))}
-                </ol>
-              )}
+                {e.error && (
+                  <p className="border-l-2 border-unsupported pl-3 font-mono text-sm text-unsupported">
+                    {e.error}
+                  </p>
+                )}
 
-              {e.error && (
-                <p className="border-l-2 border-unsupported pl-3 font-mono text-sm text-unsupported">
-                  {e.error}
-                </p>
-              )}
-
-              {e.response ? (
-                <AnswerView
-                  answer={e.response.answer}
-                  chunks={e.response.chunks}
-                  grounding={e.response.grounding}
-                />
-              ) : (
-                e.streamed && (
-                  <p className="stream-caret text-[1.05rem] leading-[1.75] text-paper/85">
+                {e.response ? (
+                  <AnswerView
+                    answer={e.response.answer}
+                    chunks={e.response.chunks}
+                    grounding={e.response.grounding}
+                  />
+                ) : e.streamed ? (
+                  <p className="stream-caret text-[1.02rem] leading-[1.7] text-paper/85">
                     {e.streamed.replace(/\[chunks?:[^\]]*\]/g, "")}
                   </p>
-                )
-              )}
+                ) : (
+                  !e.error && (
+                    <p className="font-mono text-xs text-faint">
+                      {e.stage === "routing" && "choosing a retrieval strategy…"}
+                      {e.stage === "retrieving" && "searching the corpus…"}
+                      {e.stage === "generating" && "writing…"}
+                      {e.stage === "verifying" && "verifying claims against sources…"}
+                    </p>
+                  )
+                )}
+              </div>
             </div>
-          </article>
+          </div>
         ))}
         <div ref={endRef} />
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/95 to-transparent pb-5 pt-8">
-        <div className="mx-auto w-full max-w-3xl px-5">
-          <Composer onSubmit={ask} busy={busy} />
+      <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-ink via-ink/95 to-transparent pb-4 pt-8">
+        <div className="mx-auto w-full max-w-2xl px-4">
+          <Composer onSubmit={ask} busy={busy} placeholder={`Ask the corpus — ${corpusLine}…`} />
         </div>
       </div>
     </div>

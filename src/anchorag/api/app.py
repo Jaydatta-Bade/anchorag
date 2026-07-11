@@ -123,6 +123,14 @@ def create_app() -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
 
+    @app.get("/stats")
+    async def stats() -> dict[str, int]:
+        """Live corpus size — the frontend displays this instead of a
+        hardcoded number that drifts out of date as ingestion grows."""
+        async with app.state.pool.acquire() as conn:
+            papers, chunks = await db.counts(conn)
+        return {"papers": papers, "chunks": chunks}
+
     def _build_llm_or_503():
         settings = get_settings()
         try:

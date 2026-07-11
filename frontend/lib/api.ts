@@ -52,6 +52,22 @@ export class ApiError extends Error {
   }
 }
 
+export interface CorpusStats {
+  papers: number;
+  chunks: number;
+}
+
+/** Live corpus size; null when the backend is unreachable. */
+export async function fetchStats(): Promise<CorpusStats | null> {
+  try {
+    const response = await fetch(`${API_URL}/stats`);
+    if (!response.ok) return null;
+    return response.json();
+  } catch {
+    return null;
+  }
+}
+
 export async function postQuery(request: QueryRequest): Promise<QueryResponse> {
   const response = await fetch(`${API_URL}/query`, {
     method: "POST",

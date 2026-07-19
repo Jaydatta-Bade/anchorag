@@ -39,9 +39,7 @@ class BgeReranker:
 
             device = "mps" if torch.backends.mps.is_available() else "cpu"
             log.info("Loading %s on device=%s", RERANKER_MODEL, device)
-            self._model = CrossEncoder(
-                RERANKER_MODEL, device=device, max_length=RERANK_MAX_LENGTH
-            )
+            self._model = CrossEncoder(RERANKER_MODEL, device=device, max_length=RERANK_MAX_LENGTH)
         return self._model
 
     def score(self, query: str, texts: list[str]) -> list[float]:

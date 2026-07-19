@@ -10,6 +10,41 @@ chunks it cites and renders a verdict (`grounded` / `unsupported` / `uncited` /
 silently presented as fact. Everything else in the system exists to make that
 guarantee cheap, fast, and observable.
 
+## Demo
+
+> 📹 **Video walkthrough coming soon.** The screenshots below are live captures
+> against the running app — 1,201 arXiv papers, `gpt-5.4-mini` generation.
+
+**Ask a question — watch it route, retrieve, generate, and verify.** Every
+answer carries a live pipeline trace (`ROUTE → RETRIEVE → GENERATE → VERIFY`
+with per-stage timings), the mode the router chose and its reasoning, inline
+citation chips, and a grounding verdict.
+
+![Grounded answer with a live pipeline trace and inline citations](docs/screenshots/02-grounded-answer.png)
+
+**Click any citation to read the exact source chunk** the claim was verified
+against — chunk ID, source paper, and similarity score.
+
+![Expanded citation popover showing the source chunk text](docs/screenshots/03-citation-expanded.png)
+
+**Follow-ups keep context.** A vague *"and how is it defined for mixed states?"*
+is condensed into a standalone question (shown as `interpreted as:`) before
+retrieval — and here the router escalates it from naive to hybrid. When the
+corpus doesn't contain the answer, the model says so and the verifier flags the
+unverifiable claim rather than letting it pass as fact.
+
+![Conversation memory: a follow-up condensed to a standalone question, then honestly refused](docs/screenshots/04-conversation-memory.png)
+
+**Comparative questions escalate to agentic multi-hop.** The planner decomposes
+the query into sub-questions, retrieves for each, and synthesizes across
+multiple papers — note the citations pointing to different source papers.
+
+![Agentic multi-hop: query decomposed into sub-questions, synthesized across papers](docs/screenshots/05-agentic-multihop.png)
+
+The empty state names what's in the corpus and offers routed sample questions:
+
+![Landing / empty state describing the corpus](docs/screenshots/01-landing.png)
+
 ## Architecture
 
 ```
@@ -165,6 +200,23 @@ Optional bulk embedding on Modal (one-time, for a larger corpus):
 `uv run modal run scripts/modal_embed.py --limit 1200` — see
 [scripts/modal_embed.py](scripts/modal_embed.py) for the measured
 cost/throughput and the resumability design.
+
+## Where the interesting code lives
+
+If you're reviewing, start here — roughly in order of what makes this project
+worth a look:
+
+| What | Where |
+|---|---|
+| **Claim verification** (the core guarantee) | [`src/anchorag/grounding/verifier.py`](src/anchorag/grounding/verifier.py) — parses `[chunk:ID]` markers, scores each claim against its cited chunk, assigns a verdict. Adversarial tests: [`tests/test_grounding.py`](tests/test_grounding.py) |
+| **Shared grounded generation** | [`src/anchorag/grounding/service.py`](src/anchorag/grounding/service.py) — all three modes funnel through one cited-generation + verification path |
+| **Hybrid retrieval** (RRF + rerank) | [`src/anchorag/retrieval/hybrid.py`](src/anchorag/retrieval/hybrid.py) |
+| **Agentic pipeline** (LangGraph) | [`src/anchorag/agentic/`](src/anchorag/agentic/) — `planner.py`, `fusion.py` (MMR), `graph.py` |
+| **Query router** | [`src/anchorag/retrieval/router.py`](src/anchorag/retrieval/router.py) |
+| **Follow-up condensation** | [`src/anchorag/retrieval/condense.py`](src/anchorag/retrieval/condense.py) |
+| **API + SSE streaming** | [`src/anchorag/api/app.py`](src/anchorag/api/app.py) — `/query`, `/query/stream`, `/stats` |
+| **Eval harness + metrics** | [`eval/`](eval/) — `metrics.py` (unit-tested definitions), `run_benchmarks.py`, `golden_dataset/` |
+| **Frontend** | [`frontend/app/page.tsx`](frontend/app/page.tsx) (chat thread + SSE client), `components/` |
 
 ## Tech stack
 

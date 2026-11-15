@@ -1,7 +1,8 @@
 from functools import lru_cache
+from typing import Annotated
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -34,6 +35,22 @@ class Settings(BaseSettings):
     # /query response cache (per-process, TTL+LRU). 0 disables.
     response_cache_size: int = 256
     response_cache_ttl_s: float = 900.0
+
+    # MCP retrieval server (anchorag.mcp_server). Binds to localhost only; it
+    # has no auth of its own. Only allowlisted collections are searchable, so
+    # nothing is exposed until one is configured — the arXiv corpus never is
+    # unless listed explicitly. Env: comma-separated, e.g.
+    # MCP_ALLOWED_COLLECTIONS=vendorgate-policies
+    mcp_host: str = "127.0.0.1"
+    mcp_port: int = 8120
+    mcp_allowed_collections: Annotated[frozenset[str], NoDecode] = frozenset()
+
+    @field_validator("mcp_allowed_collections", mode="before")
+    @classmethod
+    def _split_collections(cls, value: object) -> object:
+        if isinstance(value, str):
+            return frozenset(name.strip() for name in value.split(",") if name.strip())
+        return value
 
 
 @lru_cache

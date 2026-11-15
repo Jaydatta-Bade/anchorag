@@ -9,7 +9,8 @@ services:
       POSTGRES_PASSWORD: anchorag
       POSTGRES_DB: anchorag
     ports:
-      - "5432:5432"
+      # Override when 5432 is taken (e.g. a host Postgres); keep DATABASE_URL in step.
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d

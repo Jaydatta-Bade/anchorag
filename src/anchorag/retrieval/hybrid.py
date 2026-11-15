@@ -35,25 +35,41 @@ class HybridAnswer:
 
 
 async def retrieve_sparse(
-    conn: asyncpg.Connection, query: str, k: int = 50
+    conn: asyncpg.Connection, query: str, k: int = 50, collection: str | None = None
 ) -> list[RetrievedChunk]:
-    """Keyword retrieval over the GIN-indexed tsvector column."""
-    rows = await conn.fetch(
-        """
-        SELECT id, paper_id, chunk_index, text,
-               ts_rank_cd(text_tsv, q) AS score
-        FROM chunks, plainto_tsquery('english', $1) q
-        WHERE text_tsv @@ q
-        ORDER BY score DESC
-        LIMIT $2
-        """,
-        query,
-        k,
-    )
-    return [
-        RetrievedChunk(r["id"], r["paper_id"], r["chunk_index"], r["text"], r["score"])
-        for r in rows
-    ]
+    """Keyword retrieval over the GIN-indexed tsvector column.
+
+    `collection=None` searches every chunk; otherwise only that collection.
+    Two statements rather than `$3 IS NULL OR ...` so each gets its own plan.
+    """
+    if collection is None:
+        rows = await conn.fetch(
+            """
+            SELECT id, paper_id, chunk_index, text, section,
+                   ts_rank_cd(text_tsv, q) AS score
+            FROM chunks, plainto_tsquery('english', $1) q
+            WHERE text_tsv @@ q
+            ORDER BY score DESC
+            LIMIT $2
+            """,
+            query,
+            k,
+        )
+    else:
+        rows = await conn.fetch(
+            """
+            SELECT id, paper_id, chunk_index, text, section,
+                   ts_rank_cd(text_tsv, q) AS score
+            FROM chunks, plainto_tsquery('english', $1) q
+            WHERE text_tsv @@ q AND collection = $3
+            ORDER BY score DESC
+            LIMIT $2
+            """,
+            query,
+            k,
+            collection,
+        )
+    return [RetrievedChunk.from_row(r) for r in rows]
 
 
 def rrf_fuse(ranked_lists: list[list[RetrievedChunk]], rrf_k: int = RRF_K) -> list[RetrievedChunk]:
@@ -89,20 +105,31 @@ class HybridRag:
         self._candidates = candidates
 
     async def retrieve(
-        self, conn: asyncpg.Connection, question: str, k: int = 5
+        self,
+        conn: asyncpg.Connection,
+        question: str,
+        k: int = 5,
+        collection: str | None = None,
     ) -> tuple[list[RetrievedChunk], float, float]:
-        """Fused + reranked top-k. Returns (chunks, retrieval_ms, rerank_ms)."""
+        """Fused + reranked top-k, optionally within one collection.
+
+        Returns (chunks, retrieval_ms, rerank_ms).
+        """
         t0 = time.perf_counter()
         # to_thread: keep compute-bound encode/rerank off the event loop —
         # see the note in naive.py's retrieve().
         query_embedding = (await asyncio.to_thread(self._embedder.embed_texts, [question]))[0]
-        dense = await retrieve_dense(conn, query_embedding, k=self._candidates)
-        sparse = await retrieve_sparse(conn, question, k=self._candidates)
+        dense = await retrieve_dense(conn, query_embedding, self._candidates, collection)
+        sparse = await retrieve_sparse(conn, question, self._candidates, collection)
         fused = rrf_fuse([dense, sparse])[: self._candidates]
         retrieval_ms = (time.perf_counter() - t0) * 1000
 
         if not fused:
-            log.warning("Hybrid retrieval returned zero candidates for query: %r", question)
+            log.warning(
+                "Hybrid retrieval returned zero candidates for query=%r collection=%s",
+                question,
+                collection,
+            )
             return [], retrieval_ms, 0.0
 
         t1 = time.perf_counter()

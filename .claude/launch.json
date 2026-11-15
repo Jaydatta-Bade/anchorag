@@ -4,14 +4,36 @@
     {
       "name": "anchorag-api",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "uvicorn", "anchorag.api.app:app", "--port", "8000"],
+      "runtimeArgs": [
+        "run",
+        "uvicorn",
+        "anchorag.api.app:app",
+        "--port",
+        "8000"
+      ],
       "port": 8000
     },
     {
       "name": "anchorag-frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "frontend"
+      ],
       "port": 3000
+    },
+    {
+      "name": "anchorag-mcp",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "python",
+        "-m",
+        "anchorag.mcp_server"
+      ],
+      "port": 8120
     }
   ]
 }

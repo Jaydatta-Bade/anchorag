@@ -67,12 +67,14 @@ class AgenticRag:
         llm: LLM,
         sub_k: int = DEFAULT_SUB_K,
         candidates_per_subq: int = 30,
+        collection: str | None = None,
     ) -> None:
         self._embedder = embedder
         self._reranker = reranker
         self._llm = llm
         self._sub_k = sub_k
         self._candidates_per_subq = candidates_per_subq
+        self._collection = collection
         self._graph = self._build_graph()
 
     def _build_graph(self):
@@ -113,7 +115,9 @@ class AgenticRag:
         # firing every sub-question's queries at once.
         retrieved_by_subq = []
         for sub_q in state["sub_questions"]:
-            chunks, _retrieval_ms, _rerank_ms = await hybrid.retrieve(conn, sub_q, k=self._sub_k)
+            chunks, _retrieval_ms, _rerank_ms = await hybrid.retrieve(
+                conn, sub_q, k=self._sub_k, collection=self._collection
+            )
             retrieved_by_subq.append(chunks)
         elapsed = (time.perf_counter() - t0) * 1000
         if not any(retrieved_by_subq):

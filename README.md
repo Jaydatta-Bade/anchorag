@@ -98,6 +98,7 @@ The empty state names what's in the corpus and offers routed sample questions:
 | **Compute-bound work off the event loop** | Embedding/reranking run via `asyncio.to_thread`; before this fix one query's rerank blocked every other request, including `/health` (verified: 10ms health responses mid-rerank after the fix). |
 | **Warm-up + two caches** | Background model warm-up at startup (first-query retrieval 3.3s → ~350ms measured); an LRU cache on query embeddings; a TTL response cache (repeat query: 12ms, visibly badged "cached"). |
 | **Modal A10G for bulk embedding only** | The GPU is for the one-time corpus pass, not the serving path. Measured: ~270 papers/min, $0.31 for 1,200 papers; a 75k-paper run projects to ~4.5h/~$7. The app itself runs fully local. |
+| **Retrieval over MCP, not answers** | Other agents (e.g. the VendorGate policy reviewer) use AnchorAG as a `search` tool: hybrid retrieval + rerank only, no LLM call. The caller writes its own cited answer, so it needs chunks with stable IDs, document and section, not AnchorAG's prose. Side corpora live in their own **collection** in the same tables (denormalised onto `chunks`, btree-indexed; pgvector 0.8 iterative scans for filtered HNSW), and only allowlisted collections are reachable, so the arXiv corpus and its benchmarks are untouched. |
 | **Streaming with a verification gate** | Tokens stream live over SSE, but the UI presents them as provisional; the final event carries the verifier's verdicts and the client swaps in the cited view. Fast UX without weakening the guarantee. |
 
 ## Benchmarks
@@ -201,6 +202,65 @@ Optional bulk embedding on Modal (one-time, for a larger corpus):
 [scripts/modal_embed.py](scripts/modal_embed.py) for the measured
 cost/throughput and the resumability design.
 
+## Collections, markdown ingestion and the MCP server
+
+Besides the arXiv corpus, AnchorAG can serve small document sets — for
+example a company's policies — to other agents over the
+[Model Context Protocol](https://modelcontextprotocol.io).
+
+**Collections.** Every document and chunk belongs to a collection. Existing
+rows are `arxiv`, and the API, `/stats` and the eval harness always query
+`arxiv`, so other collections never leak into answers or benchmark numbers.
+In code, `retrieve_dense`, `retrieve_sparse`, `NaiveRag.retrieve` and
+`HybridRag.retrieve` take `collection=None` (search everything, as before)
+or a collection name. The schema upgrade runs on start of any ingestion and
+is safe to repeat on an existing database.
+
+**Markdown ingestion.** Each file is split at its headings and every section
+is chunked on its own (same size/overlap as arXiv chunks), so a chunk never
+spans two sections. Each chunk starts with its heading line and records it
+as `section`. Re-running replaces a document's chunks in one transaction
+(keyed by its absolute file URI), so it is idempotent; chunk IDs change on
+re-ingest.
+
+```bash
+uv run python -m anchorag.ingestion.markdown --collection vendorgate-policies \
+    ../vendorgate/data/policies/*.md
+```
+
+**MCP server.** Streamable HTTP on `127.0.0.1:8120`, MCP endpoint `/mcp`,
+health check `GET /health` (answers once the models are warm). It binds to
+localhost and has no auth of its own; only collections on
+`MCP_ALLOWED_COLLECTIONS` (comma-separated, empty by default) are searchable.
+
+```bash
+MCP_ALLOWED_COLLECTIONS=vendorgate-policies uv run python -m anchorag.mcp_server
+```
+
+One tool:
+
+```
+search(query: str, collection: str, k: int = 5) -> {
+  "collection": str,
+  "results": [{"chunk_id": int, "document": str, "section": str | null,
+               "text": str, "score": float}]
+}
+```
+
+- Hybrid retrieval (bge-m3 dense + Postgres FTS, RRF) then bge-reranker-v2-m3;
+  no LLM call, so no LLM API key is needed. `score` is the reranker's
+  relevance score — higher is better, not a probability.
+- `query` 1–1000 characters (not only whitespace), `k` 1–20. Out-of-bounds
+  arguments or a collection off the allowlist are tool errors.
+- No matches is `"results": []`, never an error (logged as a warning).
+- An `X-VendorGate-User` request header, if present, is logged with each
+  search for traceability; it is not used for authorisation. Query text is
+  not logged.
+
+If port 5432 is taken on your machine (e.g. by a host Postgres), run
+`POSTGRES_PORT=5434 docker compose up -d` and point `DATABASE_URL` at
+`localhost:5434`.
+
 ## Where the interesting code lives
 
 If you're reviewing, start here — roughly in order of what makes this project
@@ -216,6 +276,7 @@ worth a look:
 | **Follow-up condensation** | [`src/anchorag/retrieval/condense.py`](src/anchorag/retrieval/condense.py) |
 | **API + SSE streaming** | [`src/anchorag/api/app.py`](src/anchorag/api/app.py) — `/query`, `/query/stream`, `/stats` |
 | **Eval harness + metrics** | [`eval/`](eval/) — `metrics.py` (unit-tested definitions), `run_benchmarks.py`, `golden_dataset/` |
+| **MCP retrieval server** | [`src/anchorag/mcp_server.py`](src/anchorag/mcp_server.py), markdown ingestion in [`src/anchorag/ingestion/markdown.py`](src/anchorag/ingestion/markdown.py) |
 | **Frontend** | [`frontend/app/page.tsx`](frontend/app/page.tsx) (chat thread + SSE client), `components/` |
 
 ## Tech stack
@@ -224,8 +285,8 @@ Python 3.12 · FastAPI (async, SSE streaming) · pgvector 0.8 / Postgres 17 ·
 sentence-transformers (bge-m3 embeddings, bge-reranker-v2-m3 cross-encoder,
 MPS-accelerated) · LangGraph (agentic pipeline) · OpenAI `gpt-5.4-mini`
 (generation; Gemini/Moonshot fallbacks behind one provider protocol) · Modal
-(A10G bulk embedding) · Next.js 16 + Tailwind v4 (frontend) · pytest (105
-tests) + ruff · uv for dependency management.
+(A10G bulk embedding) · Next.js 16 + Tailwind v4 (frontend) · MCP Python SDK (retrieval
+server) · pytest (137 tests) + ruff · uv for dependency management.
 
 ## Development
 

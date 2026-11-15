@@ -35,6 +35,7 @@ from anchorag.agentic import AgenticRag
 from anchorag.config import get_settings
 from anchorag.grounding.service import generate_grounded
 from anchorag.ingestion import db
+from anchorag.ingestion.db import ARXIV_COLLECTION
 from anchorag.ingestion.embedder import BgeM3Embedder
 from anchorag.llm import build_llm
 from anchorag.retrieval.hybrid import HybridRag
@@ -50,12 +51,17 @@ RESULTS_DIR = Path(__file__).parent / "results"
 
 
 async def run_one(mode: str, rag, conn, question: str, k: int) -> tuple[list, list[str], dict]:
-    """Returns (chunks, sub_questions, timings) — same shape for all 3 modes."""
+    """Returns (chunks, sub_questions, timings) — same shape for all 3 modes.
+
+    Retrieval is pinned to the arXiv collection the golden set was built from.
+    """
     if mode == "naive":
-        chunks, retrieval_ms = await rag.retrieve(conn, question, k=k)
+        chunks, retrieval_ms = await rag.retrieve(conn, question, k=k, collection=ARXIV_COLLECTION)
         return chunks, [], {"retrieval_ms": retrieval_ms, "rerank_ms": 0.0}
     if mode == "hybrid":
-        chunks, retrieval_ms, rerank_ms = await rag.retrieve(conn, question, k=k)
+        chunks, retrieval_ms, rerank_ms = await rag.retrieve(
+            conn, question, k=k, collection=ARXIV_COLLECTION
+        )
         return chunks, [], {"retrieval_ms": retrieval_ms, "rerank_ms": rerank_ms}
     chunks, sub_questions, timings = await rag.retrieve(conn, question, k=k)
     return (
@@ -100,7 +106,12 @@ async def run_benchmarks(
         "naive": NaiveRag(embedder, llm),
         "hybrid": HybridRag(embedder, reranker, llm, candidates=hybrid_candidates),
         "agentic": AgenticRag(
-            embedder, reranker, llm, sub_k=agentic_sub_k, candidates_per_subq=agentic_candidates
+            embedder,
+            reranker,
+            llm,
+            sub_k=agentic_sub_k,
+            candidates_per_subq=agentic_candidates,
+            collection=ARXIV_COLLECTION,
         ),
     }
 

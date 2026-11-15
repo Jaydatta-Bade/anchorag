@@ -19,6 +19,7 @@ from anchorag.api.cache import ResponseCache
 from anchorag.config import get_settings
 from anchorag.grounding.service import generate_grounded, grounded_prompt, verify_and_log
 from anchorag.ingestion import db
+from anchorag.ingestion.db import ARXIV_COLLECTION
 from anchorag.ingestion.embedder import BgeM3Embedder, CachingEmbedder
 from anchorag.llm import build_llm
 from anchorag.llm.client import stream_generate
@@ -137,7 +138,7 @@ def create_app() -> FastAPI:
         """Live corpus size — the frontend displays this instead of a
         hardcoded number that drifts out of date as ingestion grows."""
         async with app.state.pool.acquire() as conn:
-            papers, chunks = await db.counts(conn)
+            papers, chunks = await db.counts(conn, ARXIV_COLLECTION)
         return {"papers": papers, "chunks": chunks}
 
     def _build_llm_or_503():
@@ -157,21 +158,30 @@ def create_app() -> FastAPI:
     async def _retrieve(llm, mode: str, query: str, k: int):
         """Shared by /query and /query/stream.
 
+        Pinned to the arXiv collection: this API answers over the paper corpus,
+        and side collections (e.g. policies served over MCP) must not leak in.
+
         Returns (chunks, retrieval_ms, rerank_ms, sub_questions).
         """
         sub_questions: list[str] | None = None
         async with app.state.pool.acquire() as conn:
             if mode == "agentic":
-                agentic = AgenticRag(app.state.embedder, app.state.reranker, llm)
+                agentic = AgenticRag(
+                    app.state.embedder, app.state.reranker, llm, collection=ARXIV_COLLECTION
+                )
                 chunks, sub_questions, timings = await agentic.retrieve(conn, query, k=k)
                 retrieval_ms = timings.get("planning_ms", 0.0) + timings.get("retrieval_ms", 0.0)
                 rerank_ms = timings.get("fusion_ms", 0.0)
             elif mode == "hybrid":
                 rag = HybridRag(app.state.embedder, app.state.reranker, llm)
-                chunks, retrieval_ms, rerank_ms = await rag.retrieve(conn, query, k=k)
+                chunks, retrieval_ms, rerank_ms = await rag.retrieve(
+                    conn, query, k=k, collection=ARXIV_COLLECTION
+                )
             else:
                 naive = NaiveRag(app.state.embedder, llm)
-                chunks, retrieval_ms = await naive.retrieve(conn, query, k=k)
+                chunks, retrieval_ms = await naive.retrieve(
+                    conn, query, k=k, collection=ARXIV_COLLECTION
+                )
                 rerank_ms = 0.0
         return chunks, retrieval_ms, rerank_ms, sub_questions
 

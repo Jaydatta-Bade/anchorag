@@ -4,6 +4,9 @@ from typing import Annotated
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from anchorag.ingestion.embedder import DEFAULT_EMBEDDING_MODEL, EMBEDDING_DIM
+from anchorag.retrieval.reranker import DEFAULT_RERANKER_MODEL
+
 
 class Settings(BaseSettings):
     """Application settings, loaded from environment variables / .env.
@@ -27,6 +30,14 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     # .env uses OPENAI_MODEL_NAME (matching the OpenAI SDK's own conventions).
     openai_model: str = Field(default="gpt-5.4-mini", validation_alias="OPENAI_MODEL_NAME")
+
+    # Self-hosted retrieval models. The defaults are the benchmarked pair; a
+    # CPU-only deployment can use a small pair instead (see the README). The
+    # vector column is created with embedding_dim, so another embedding model
+    # needs its own database, and a mismatch fails at startup.
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    embedding_dim: int = Field(default=EMBEDDING_DIM, ge=1)
+    reranker_model: str = DEFAULT_RERANKER_MODEL
 
     # Load embedding + reranker models in a background task at API startup,
     # so the first real query doesn't pay the ~10s model load. Tests disable

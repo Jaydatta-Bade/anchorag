@@ -24,7 +24,7 @@ from pathlib import Path
 from anchorag.config import get_settings
 from anchorag.ingestion import db
 from anchorag.ingestion.chunker import DEFAULT_PARAMS, ChunkParams, chunk_article
-from anchorag.ingestion.embedder import BgeM3Embedder, Embedder
+from anchorag.ingestion.embedder import EMBEDDING_DIM, Embedder, SentenceEmbedder
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +115,7 @@ async def ingest_markdown(
     embedder: Embedder,
     database_url: str,
     params: ChunkParams = DEFAULT_PARAMS,
+    embedding_dim: int = EMBEDDING_DIM,
 ) -> dict[str, int]:
     """Ingest (or re-ingest) markdown files. Returns chunk counts keyed by source URI."""
     validate_collection(collection)
@@ -131,7 +132,7 @@ async def ingest_markdown(
     ingested: dict[str, int] = {}
     conn = await db.connect(database_url)
     try:
-        await db.init_schema(conn)
+        await db.init_schema(conn, embedding_dim)
         for source_uri, title, chunks in documents:
             # to_thread: encoding is compute-bound; keep it off the event loop.
             embeddings = await asyncio.to_thread(embedder.embed_texts, [c.text for c in chunks])
@@ -161,8 +162,15 @@ def main() -> None:
         validate_collection(args.collection)
     except ValueError as exc:
         parser.error(str(exc))
+    embedder = SentenceEmbedder(settings.embedding_model, settings.embedding_dim)
     asyncio.run(
-        ingest_markdown(args.files, args.collection, BgeM3Embedder(), settings.database_url)
+        ingest_markdown(
+            args.files,
+            args.collection,
+            embedder,
+            settings.database_url,
+            embedding_dim=settings.embedding_dim,
+        )
     )
 
 

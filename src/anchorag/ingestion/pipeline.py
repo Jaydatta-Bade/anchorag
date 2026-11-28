@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 from anchorag.config import get_settings
 from anchorag.ingestion import db
 from anchorag.ingestion.chunker import DEFAULT_PARAMS, ChunkParams, chunk_article
-from anchorag.ingestion.embedder import BgeM3Embedder, Embedder
+from anchorag.ingestion.embedder import EMBEDDING_DIM, Embedder, SentenceEmbedder
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +35,7 @@ async def ingest(
     database_url: str,
     limit: int | None = None,
     params: ChunkParams = DEFAULT_PARAMS,
+    embedding_dim: int = EMBEDDING_DIM,
 ) -> tuple[int, int]:
     """Ingest papers from Parquet shards. Returns (papers_ingested, chunks_ingested)."""
     shards = sorted(input_dir.glob("papers-*.parquet"))
@@ -47,7 +48,7 @@ async def ingest(
     papers_done = chunks_done = 0
     started = time.perf_counter()
     try:
-        await db.init_schema(conn)
+        await db.init_schema(conn, embedding_dim)
         for shard in shards:
             table = pq.read_table(shard)
             for record in table.to_pylist():
@@ -119,8 +120,18 @@ def main() -> None:
         level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s"
     )
     input_dir = args.input or Path(f"data/stage{args.stage}")
-    embedder = BgeM3Embedder(batch_size=args.batch_size)
-    asyncio.run(ingest(input_dir, embedder, settings.database_url, limit=args.limit))
+    embedder = SentenceEmbedder(
+        settings.embedding_model, settings.embedding_dim, batch_size=args.batch_size
+    )
+    asyncio.run(
+        ingest(
+            input_dir,
+            embedder,
+            settings.database_url,
+            limit=args.limit,
+            embedding_dim=settings.embedding_dim,
+        )
+    )
 
 
 if __name__ == "__main__":

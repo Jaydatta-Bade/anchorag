@@ -26,7 +26,7 @@ import modal
 log = logging.getLogger("modal_embed")
 
 MODEL_NAME = "BAAI/bge-m3"
-# Must mirror BgeM3Embedder: same model, same seq cap, same normalization —
+# Must mirror SentenceEmbedder with the default model: same model, seq cap and normalization —
 # never mix embedding behavior within one index (CLAUDE.md).
 MAX_SEQ_LENGTH = 1024
 GPU_BATCH_SIZE = 128  # per-forward-pass batch on the A10G (24GB)

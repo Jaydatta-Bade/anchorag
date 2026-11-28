@@ -1,13 +1,17 @@
-"""Embedding generation with BAAI/bge-m3.
+"""Embedding generation with a sentence-transformers model (default BAAI/bge-m3).
 
 Model choice (ADR-style note): bge-m3 is free/self-hosted, multilingual, and
-remains the default dense retriever in production RAG stacks as of 2026.
+remains the default dense retriever in production RAG stacks as of 2026; the
+published benchmarks use it. The model is a setting so a CPU-only deployment
+can run a small English model instead (e.g. BAAI/bge-small-en-v1.5, 384 dims,
+~130MB): it must then have its own database, because the vector column's
+dimension is fixed when the schema is created (db.check_embedding_dim).
 Vectors are L2-normalized at encode time so cosine similarity == inner
 product downstream. Per project rule: documents and queries MUST both go
 through this module — never mix embedding models within one index.
 
 The `Embedder` protocol exists so tests and the pipeline can inject a fake
-without loading the 2GB model.
+without loading the model.
 """
 
 import logging
@@ -17,19 +21,33 @@ from typing import Protocol
 
 log = logging.getLogger(__name__)
 
-MODEL_NAME = "BAAI/bge-m3"
+DEFAULT_EMBEDDING_MODEL = "BAAI/bge-m3"
+# bge-m3's dense dimension: the schema default and what the tests' fake vectors use.
 EMBEDDING_DIM = 1024
+# Chunks are ~350 words (~550 tokens); see _load for why the cap matters.
+MAX_SEQ_LENGTH = 1024
 
 
 class Embedder(Protocol):
     def embed_texts(self, texts: list[str]) -> list[list[float]]: ...
 
 
-class BgeM3Embedder:
-    """Lazy-loading bge-m3 embedder. Uses MPS on Apple Silicon, else CPU."""
+class SentenceEmbedder:
+    """Lazy-loading sentence-transformers embedder. Uses MPS on Apple Silicon, else CPU.
 
-    def __init__(self, batch_size: int = 32) -> None:
+    `dimension` is what the database index expects; loading a model that
+    produces anything else fails instead of writing unusable vectors.
+    """
+
+    def __init__(
+        self,
+        model_name: str = DEFAULT_EMBEDDING_MODEL,
+        dimension: int = EMBEDDING_DIM,
+        batch_size: int = 32,
+    ) -> None:
         self._model = None
+        self._model_name = model_name
+        self._dimension = dimension
         self._batch_size = batch_size
 
     def _load(self):
@@ -38,12 +56,20 @@ class BgeM3Embedder:
             from sentence_transformers import SentenceTransformer
 
             device = "mps" if torch.backends.mps.is_available() else "cpu"
-            log.info("Loading %s on device=%s", MODEL_NAME, device)
-            self._model = SentenceTransformer(MODEL_NAME, device=device)
-            # bge-m3 accepts 8192 tokens, but our chunks are ~350 words
-            # (~550 tokens). Capping sequence length bounds attention memory
-            # on MPS — 8192-token padding head-room OOMs a 16GB machine.
-            self._model.max_seq_length = 1024
+            log.info("Loading %s on device=%s", self._model_name, device)
+            model = SentenceTransformer(self._model_name, device=device)
+            produced = model.get_embedding_dimension()
+            if produced != self._dimension:
+                raise ValueError(
+                    f"{self._model_name} produces {produced}-dim vectors but "
+                    f"EMBEDDING_DIM is {self._dimension}; set both to match the model"
+                )
+            # bge-m3 accepts 8192 tokens, but our chunks are ~550 tokens.
+            # Capping sequence length bounds attention memory on MPS —
+            # 8192-token padding head-room OOMs a 16GB machine. Smaller models
+            # have a lower limit of their own, which is kept.
+            model.max_seq_length = min(model.max_seq_length, MAX_SEQ_LENGTH)
+            self._model = model
         return self._model
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:

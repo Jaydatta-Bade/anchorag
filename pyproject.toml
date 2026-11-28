@@ -19,6 +19,8 @@ dependencies = [
     "langgraph>=1.2.7",
     "openai>=2.44.0",
     "mcp>=2.3,<3",
+    # Listed directly only to pick its index below; sentence-transformers needs it.
+    "torch>=2.12.1,<2.13",
 ]
 
 [dependency-groups]
@@ -28,6 +30,17 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
 ]
+
+# CPU-only torch on Linux (CI and the Docker image): the default PyPI wheels
+# pull in ~3GB of CUDA libraries that a CPU container never uses. macOS keeps
+# the PyPI build, which has MPS support.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

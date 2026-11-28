@@ -36,11 +36,11 @@ from anchorag.config import get_settings
 from anchorag.grounding.service import generate_grounded
 from anchorag.ingestion import db
 from anchorag.ingestion.db import ARXIV_COLLECTION
-from anchorag.ingestion.embedder import BgeM3Embedder
+from anchorag.ingestion.embedder import SentenceEmbedder
 from anchorag.llm import build_llm
 from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
-from anchorag.retrieval.reranker import BgeReranker
+from anchorag.retrieval.reranker import CrossEncoderReranker
 from eval.llm_retry import RetryingLLM
 from eval.metrics import QueryResult, aggregate
 
@@ -99,8 +99,8 @@ async def run_benchmarks(
             settings.openai_model,
         )
     )
-    embedder = BgeM3Embedder()
-    reranker = BgeReranker()
+    embedder = SentenceEmbedder(settings.embedding_model, settings.embedding_dim)
+    reranker = CrossEncoderReranker(settings.reranker_model)
 
     rags = {
         "naive": NaiveRag(embedder, llm),

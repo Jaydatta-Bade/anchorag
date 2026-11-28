@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+.env
+.claude
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/.DS_Store
+data
+docs
+eval
+frontend
+scripts
+tests

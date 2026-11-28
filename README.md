@@ -247,7 +247,8 @@ search(query: str, collection: str, k: int = 5) -> {
 }
 ```
 
-- Hybrid retrieval (bge-m3 dense + Postgres FTS, RRF) then bge-reranker-v2-m3;
+- Hybrid retrieval (dense embeddings + Postgres FTS, RRF), then a
+  cross-encoder reranker (bge-m3 and bge-reranker-v2-m3 by default);
   no LLM call, so no LLM API key is needed. `score` is the reranker's
   relevance score — higher is better, not a probability.
 - `query` 1–1000 characters (not only whitespace), `k` 1–20. Out-of-bounds
@@ -256,6 +257,35 @@ search(query: str, collection: str, k: int = 5) -> {
 - An `X-VendorGate-User` request header, if present, is logged with each
   search for traceability; it is not used for authorisation. Query text is
   not logged.
+
+**Models.** The embedding and reranking models are settings:
+`EMBEDDING_MODEL` and `EMBEDDING_DIM` (default `BAAI/bge-m3`, 1024), and
+`RERANKER_MODEL` (default `BAAI/bge-reranker-v2-m3`). The benchmarks above
+use the defaults. The vector column is created with `EMBEDDING_DIM`, so a
+different embedding model needs its own database. Ingestion and the MCP
+server check the column at startup and refuse to run on a mismatch, and
+the embedder refuses a model whose output has another size.
+
+**Docker image.** The `Dockerfile` builds the MCP server with CPU-only
+torch, as a non-root user, with the models downloaded at build time (no
+model hub access at run time). For a small CPU image, pass a lighter pair
+as build arguments:
+
+```bash
+docker build -t anchorag-mcp \
+  --build-arg EMBEDDING_MODEL=BAAI/bge-small-en-v1.5 --build-arg EMBEDDING_DIM=384 \
+  --build-arg RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L6-v2 .
+docker run --rm -p 127.0.0.1:8120:8120 \
+  -e DATABASE_URL=postgresql://… -e MCP_ALLOWED_COLLECTIONS=vendorgate-policies anchorag-mcp
+```
+
+That pair is about 220MB instead of about 4.5GB, English-only, and has not
+been benchmarked on the arXiv golden set. On VendorGate's 20 policy
+queries it matched or beat the default pair (recall@5 1.00 vs 0.95) at
+roughly a tenth of the rerank time on CPU. Inside the container the server
+listens on all interfaces, so publish its port on 127.0.0.1 only. The same
+image runs ingestion:
+`docker run … anchorag-mcp python -m anchorag.ingestion.markdown --collection … /docs/*.md`.
 
 If port 5432 is taken on your machine (e.g. by a host Postgres), run
 `POSTGRES_PORT=5434 docker compose up -d` and point `DATABASE_URL` at

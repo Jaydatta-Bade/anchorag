@@ -20,13 +20,13 @@ from anchorag.config import get_settings
 from anchorag.grounding.service import generate_grounded, grounded_prompt, verify_and_log
 from anchorag.ingestion import db
 from anchorag.ingestion.db import ARXIV_COLLECTION
-from anchorag.ingestion.embedder import BgeM3Embedder, CachingEmbedder
+from anchorag.ingestion.embedder import CachingEmbedder, SentenceEmbedder
 from anchorag.llm import build_llm
 from anchorag.llm.client import stream_generate
 from anchorag.retrieval.condense import ChatTurn, condense_query, format_history
 from anchorag.retrieval.hybrid import HybridRag
 from anchorag.retrieval.naive import NaiveRag
-from anchorag.retrieval.reranker import BgeReranker
+from anchorag.retrieval.reranker import CrossEncoderReranker
 from anchorag.retrieval.router import QueryRouter, RouterError
 
 log = logging.getLogger(__name__)
@@ -88,8 +88,10 @@ async def lifespan(app: FastAPI):
     app.state.pool = await db.create_pool(settings.database_url)
     # Query embeddings go through an LRU cache; repeated questions skip
     # the encode. (Ingestion uses a bare embedder — see CachingEmbedder.)
-    app.state.embedder = CachingEmbedder(BgeM3Embedder())
-    app.state.reranker = BgeReranker()
+    app.state.embedder = CachingEmbedder(
+        SentenceEmbedder(settings.embedding_model, settings.embedding_dim)
+    )
+    app.state.reranker = CrossEncoderReranker(settings.reranker_model)
     app.state.response_cache = (
         ResponseCache(settings.response_cache_size, settings.response_cache_ttl_s)
         if settings.response_cache_size > 0

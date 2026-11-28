@@ -59,7 +59,11 @@ def no_database(monkeypatch: pytest.MonkeyPatch) -> None:
     async def create_pool(url: str) -> UnusablePool:
         return UnusablePool()
 
+    async def check_embedding_dim(pool: Any, expected: int) -> None:
+        pass
+
     monkeypatch.setattr(db, "create_pool", create_pool)
+    monkeypatch.setattr(db, "check_embedding_dim", check_embedding_dim)
 
 
 def _server(database_url: str = "postgresql://unused", collection: str = COLLECTION, **kw: Any):
@@ -201,3 +205,14 @@ def test_streamable_http_serves_health_search_and_logs_user(
     assert health == 200
     assert not result.is_error and len(result.structured_content["results"]) == 2
     assert any("user=alice@example.com" in r.getMessage() for r in caplog.records)
+
+
+def test_server_refuses_to_start_on_an_index_built_for_another_model(database_url: str) -> None:
+    app = _server(database_url, embedding_dim=EMBEDDING_DIM // 2).streamable_http_app()
+
+    async def start() -> None:
+        async with app.router.lifespan_context(app):
+            pass
+
+    with pytest.raises(db.EmbeddingDimMismatch, match=f"holds {EMBEDDING_DIM}-dim"):
+        asyncio.run(start())

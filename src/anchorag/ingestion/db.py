@@ -1,7 +1,10 @@
 """pgvector persistence for papers and chunks.
 
 Schema notes:
-- `chunks.embedding vector(1024)` matches bge-m3's dense dimension.
+- `chunks.embedding vector(N)` uses the configured embedding dimension (1024
+  for the default bge-m3). It is fixed when the table is created, so every
+  entry point checks it against the configured model and refuses to run on a
+  mismatch instead of failing on the first insert or search.
 - HNSW index with cosine distance; vectors are normalized so cosine and
   inner product are equivalent — cosine ops chosen for readability.
 - The HNSW index is created up front for Stage 1 (~50k chunks): build cost
@@ -19,7 +22,7 @@ from anchorag.ingestion.embedder import EMBEDDING_DIM
 
 log = logging.getLogger(__name__)
 
-SCHEMA_SQL = f"""
+SCHEMA_SQL = """
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS papers (
@@ -35,7 +38,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     chunk_index int NOT NULL,
     text        text NOT NULL,
     word_count  int NOT NULL,
-    embedding   vector({EMBEDDING_DIM}) NOT NULL,
+    embedding   vector({embedding_dim}) NOT NULL,
     UNIQUE (paper_id, chunk_index)
 );
 
@@ -98,8 +101,35 @@ async def create_pool(database_url: str) -> asyncpg.Pool:
     return await asyncpg.create_pool(database_url, init=_init, min_size=1, max_size=10)
 
 
-async def init_schema(conn: asyncpg.Connection) -> None:
-    await conn.execute(SCHEMA_SQL)
+class EmbeddingDimMismatch(RuntimeError):
+    """The index was built for a different embedding size than the configured model's."""
+
+
+async def init_schema(conn: asyncpg.Connection, embedding_dim: int = EMBEDDING_DIM) -> None:
+    """Create or upgrade the schema, then check the vector column's dimension."""
+    await conn.execute(SCHEMA_SQL.replace("{embedding_dim}", str(int(embedding_dim))))
+    await check_embedding_dim(conn, embedding_dim)
+
+
+async def check_embedding_dim(db: asyncpg.Connection | asyncpg.Pool, expected: int) -> None:
+    """Raise EmbeddingDimMismatch unless `chunks.embedding` has `expected` dimensions.
+
+    Passes when the table does not exist yet: the first ingestion creates it
+    with the configured dimension.
+    """
+    # For pgvector's vector(N), the column's type modifier is N.
+    stored = await db.fetchval(
+        """
+        SELECT atttypmod FROM pg_attribute
+        WHERE attrelid = to_regclass('chunks') AND attname = 'embedding'
+        """
+    )
+    if stored is not None and stored != expected:
+        raise EmbeddingDimMismatch(
+            f"chunks.embedding holds {stored}-dim vectors but the configured embedding "
+            f"model produces {expected}: use a database built with this model, or "
+            "set EMBEDDING_MODEL and EMBEDDING_DIM back to the ones it was built with"
+        )
 
 
 async def insert_paper(

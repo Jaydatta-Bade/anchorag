@@ -36,9 +36,14 @@ from starlette.responses import JSONResponse
 from anchorag import __version__
 from anchorag.config import Settings, get_settings
 from anchorag.ingestion import db
-from anchorag.ingestion.embedder import BgeM3Embedder, CachingEmbedder, Embedder
+from anchorag.ingestion.embedder import (
+    EMBEDDING_DIM,
+    CachingEmbedder,
+    Embedder,
+    SentenceEmbedder,
+)
 from anchorag.retrieval.hybrid import HybridRag
-from anchorag.retrieval.reranker import BgeReranker, Reranker
+from anchorag.retrieval.reranker import CrossEncoderReranker, Reranker
 
 log = logging.getLogger(__name__)
 
@@ -79,6 +84,7 @@ def build_server(
     database_url: str,
     allowed_collections: frozenset[str],
     *,
+    embedding_dim: int = EMBEDDING_DIM,
     warm_models: bool = True,
 ) -> MCPServer[SearchDeps]:
     """Build the MCP server; models and the DB pool are set up in its lifespan."""
@@ -95,6 +101,9 @@ def build_server(
             log.info("Model warm-up complete")
         pool = await db.create_pool(database_url)
         try:
+            # Before warm-up: a database built with another embedding model
+            # should stop the server at once, not after a slow model load.
+            await db.check_embedding_dim(pool, embedding_dim)
             yield SearchDeps(pool, HybridRag(embedder, reranker, _NoGeneration()))
         finally:
             await pool.close()
@@ -166,13 +175,14 @@ def build_server(
 
 
 def create_app(settings: Settings) -> Starlette:
-    """The production ASGI app: real bge-m3 + reranker, settings-driven allowlist."""
+    """The production ASGI app: models, database and allowlist from settings."""
     server = build_server(
         # Query-side cache, as in the API: agents often repeat a search.
-        CachingEmbedder(BgeM3Embedder()),
-        BgeReranker(),
+        CachingEmbedder(SentenceEmbedder(settings.embedding_model, settings.embedding_dim)),
+        CrossEncoderReranker(settings.reranker_model),
         settings.database_url,
         settings.mcp_allowed_collections,
+        embedding_dim=settings.embedding_dim,
     )
     return server.streamable_http_app(host=settings.mcp_host)
 
@@ -183,10 +193,12 @@ def main() -> None:
         level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s"
     )
     log.info(
-        "Starting AnchorAG MCP server on %s:%d, collections=%s",
+        "Starting AnchorAG MCP server on %s:%d, collections=%s, embedder=%s, reranker=%s",
         settings.mcp_host,
         settings.mcp_port,
         sorted(settings.mcp_allowed_collections),
+        settings.embedding_model,
+        settings.reranker_model,
     )
     uvicorn.run(create_app(settings), host=settings.mcp_host, port=settings.mcp_port)
 
